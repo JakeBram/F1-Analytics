@@ -49,7 +49,6 @@ let panStartY = 0;
 // Official F1 Team Hex Colors
 const TEAM_HEX_MAP = {
   'Red Bull': '3671c6',
-  'Red Bull Racing': '3671c6',
   'McLaren': 'ff8000',
   'Ferrari': 'e8002d',
   'Mercedes': '27f4d2',
@@ -57,49 +56,11 @@ const TEAM_HEX_MAP = {
   'Alpine': '0093cc',
   'Williams': '64c4ff',
   'RB': '6692ff',
-  'Racing Bulls': '6692ff',
   'AlphaTauri': '6692ff',
   'Sauber': '52e252',
-  'Kick Sauber': '52e252',
   'Alfa Romeo': '900000',
-  'Haas': 'b6babd',
-  'Cadillac': 'd1b26f',
-  'Audi': 'eb4526'
+  'Haas': 'b6babd'
 };
-
-// Friendly Team Names Normalizer
-function getFriendlyTeamName(rawName) {
-  if (!rawName) return 'Team';
-  const name = rawName.trim();
-  const lower = name.toLowerCase();
-
-  if (lower.includes('red bull') || lower.includes('oracle red bull')) return 'Red Bull Racing';
-  if (lower.includes('mclaren')) return 'McLaren';
-  if (lower.includes('ferrari')) return 'Ferrari';
-  if (lower.includes('mercedes')) return 'Mercedes';
-  if (lower.includes('racing bulls') || lower.includes('rb f1') || lower.startsWith('rb ') || lower === 'rb') return 'Racing Bulls';
-  if (lower.includes('alphatauri')) return 'AlphaTauri';
-  if (lower.includes('aston martin')) return 'Aston Martin';
-  if (lower.includes('alpine')) return 'Alpine';
-  if (lower.includes('williams')) return 'Williams';
-  if (lower.includes('haas')) return 'Haas';
-  if (lower.includes('cadillac')) return 'Cadillac';
-  if (lower.includes('audi')) return 'Audi';
-  if (lower.includes('kick sauber') || lower.includes('sauber')) return 'Sauber';
-  if (lower.includes('alfa romeo')) return 'Alfa Romeo';
-  if (lower.includes('renault')) return 'Renault';
-  if (lower.includes('racing point')) return 'Racing Point';
-  if (lower.includes('force india')) return 'Force India';
-  if (lower.includes('toro rosso')) return 'Toro Rosso';
-
-  // Generic cleanup: strip 'F1 Team', 'Formula 1 Team', 'Racing Team'
-  return name
-    .replace(/\s+f1\s+team/gi, '')
-    .replace(/\s+formula\s+1\s+team/gi, '')
-    .replace(/\s+racing\s+team/gi, '')
-    .replace(/\s+team/gi, '')
-    .trim() || name;
-}
 
 // Active year's dynamic roster: acronym -> { number, color, team, points }
 let activeYearRoster = {};
@@ -299,12 +260,6 @@ const state = {
   laps: [],
   stints: [],
   pitStops: [],
-  weather: [],
-  raceEvents: [],
-  rainStats: null,
-  eventMarkers: [],
-  showWeatherOverlay: true,
-  showEventMarkers: true,
   capOutliers: true,
   charts: {
     pace: null,
@@ -393,20 +348,6 @@ function setupEventListeners() {
   document.getElementById('session-select').addEventListener('change', handleSessionChange);
   document.getElementById('driver-search').addEventListener('input', handleDriverSearch);
   document.getElementById('toggle-outliers-btn').addEventListener('click', handleToggleOutliers);
-  
-  // Weather & Events overlay toggles (buttons exist in HTML added below)
-  document.addEventListener('click', e => {
-    if (e.target.closest('#toggle-weather-btn')) {
-      state.showWeatherOverlay = !state.showWeatherOverlay;
-      e.target.closest('#toggle-weather-btn').classList.toggle('btn-active', state.showWeatherOverlay);
-      renderPaceChart();
-    }
-    if (e.target.closest('#toggle-events-btn')) {
-      state.showEventMarkers = !state.showEventMarkers;
-      e.target.closest('#toggle-events-btn').classList.toggle('btn-active', state.showEventMarkers);
-      renderPaceChart();
-    }
-  });
   
   document.getElementById('select-all-btn').addEventListener('click', () => {
     const year = document.getElementById('year-select')?.value || '2024';
@@ -503,15 +444,6 @@ async function loadInitialSetup() {
       } else {
         defaultSession = state.sessions[0];
       }
-    }
-
-    // If still no sessions found (e.g. 2026 has no data yet in OpenF1), gracefully fall back to 2024
-    if (!defaultSession && year !== '2024') {
-      console.warn(`No sessions found for ${year}, falling back to 2024 default session`);
-      const yearSelect = document.getElementById('year-select');
-      if (yearSelect) yearSelect.value = '2024';
-      await fetchSessionsForYear('2024');
-      defaultSession = state.sessions.find(s => s.session_key === DEFAULT_SESSION_KEY) || state.sessions[0];
     }
     
     if (defaultSession) {
@@ -696,29 +628,17 @@ async function loadSessionData(sessionKey) {
     state.drivers = driversRes.sort((a, b) => a.name_acronym.localeCompare(b.name_acronym));
     
     // 2. Process Laps
-    // Fill in missing lap durations when sector durations exist (e.g. S1+S2+S3)
-    state.laps = lapsRes.map(l => {
-      let dur = l.lap_duration ? parseFloat(l.lap_duration) : null;
-      if (dur === null && l.duration_sector_1 && l.duration_sector_2 && l.duration_sector_3) {
-        dur = parseFloat((l.duration_sector_1 + l.duration_sector_2 + l.duration_sector_3).toFixed(3));
-      }
-      return {
-        ...l,
-        lap_duration: dur
-      };
-    });
+    // Filter out null/invalid lap durations, convert durations to numbers
+    state.laps = lapsRes.map(l => ({
+      ...l,
+      lap_duration: l.lap_duration ? parseFloat(l.lap_duration) : null
+    }));
     
     // 3. Process Stints
     state.stints = stintsRes;
     
     // 4. Process Pit Stops
     state.pitStops = pitsRes;
-
-    // Clear any stale weather/event state from previous session
-    state.weather = [];
-    state.raceEvents = [];
-    state.eventMarkers = [];
-    state.rainStats = null;
     
     // Auto-select top 3 drivers on initial load to make chart interactive right away
     if (state.drivers.length > 0) {
@@ -743,7 +663,6 @@ async function loadSessionData(sessionKey) {
     updateDriverListUI();
     calculateAndRenderMetrics();
     renderCharts();
-    renderWeatherEventsCard();
     renderSessionStandings();
     renderActiveTabContent();
     
@@ -900,9 +819,8 @@ function updateDriverListUI() {
   const filteredDrivers = state.drivers.filter(d => {
     const fullName = d.full_name ? d.full_name.toLowerCase() : '';
     const teamName = d.team_name ? d.team_name.toLowerCase() : '';
-    const friendlyTeam = getFriendlyTeamName(d.team_name).toLowerCase();
     const acronym = d.name_acronym ? d.name_acronym.toLowerCase() : '';
-    return fullName.includes(searchQuery) || teamName.includes(searchQuery) || friendlyTeam.includes(searchQuery) || acronym.includes(searchQuery);
+    return fullName.includes(searchQuery) || teamName.includes(searchQuery) || acronym.includes(searchQuery);
   });
 
   if (filteredDrivers.length === 0) {
@@ -914,7 +832,6 @@ function updateDriverListUI() {
     const { number, color } = getDriverDetails(d.name_acronym, year, d.driver_number, d.team_colour ? `#${d.team_colour}` : '#ffffff');
     const teamColor = color;
     const isChecked = state.selectedDrivers.has(d.driver_number);
-    const friendlyTeam = getFriendlyTeamName(d.team_name);
 
     const item = document.createElement('div');
     item.className = `driver-item ${isChecked ? 'active' : ''}`;
@@ -925,7 +842,7 @@ function updateDriverListUI() {
       <span class="driver-badge" style="--team-color: ${teamColor}; color: ${getContrastColor(teamColor)}">${number}</span>
       <div class="driver-info">
         <span class="driver-name">${d.full_name || d.broadcast_name}</span>
-        <span class="driver-team">${friendlyTeam}</span>
+        <span class="driver-team">${d.team_name || 'F1 Team'}</span>
       </div>
       <span class="driver-num">${number}</span>
     `;
@@ -1010,357 +927,6 @@ function calculateAndRenderMetrics() {
   document.getElementById('sub-total-pits').textContent = `Pit stops recorded in session`;
 }
 
-/* =========================================
-   WEATHER & RACE EVENTS PROCESSING
-========================================= */
-
-// Race control categories → display config
-const EVENT_DISPLAY = {
-  'GREEN FLAG':           { icon: '🟢', label: 'Green Flag',       color: '#22c55e' },
-  'YELLOW FLAG':          { icon: '🟡', label: 'Yellow Flag',      color: '#eab308' },
-  'DOUBLE YELLOW FLAG':   { icon: '🟡🟡', label: 'Double Yellow',  color: '#eab308' },
-  'RED FLAG':             { icon: '🔴', label: 'Red Flag',         color: '#ef4444' },
-  'SAFETY CAR':           { icon: '🚗', label: 'Safety Car',       color: '#f97316' },
-  'VIRTUAL SAFETY CAR':   { icon: '🟠', label: 'VSC',             color: '#fb923c' },
-  'VIRTUAL SAFETY CAR ENDING': { icon: '🟠', label: 'VSC End',    color: '#fb923c' },
-  'SAFETY CAR ENDING':    { icon: '🚗', label: 'SC End',           color: '#f97316' },
-  'CHEQUERED FLAG':       { icon: '🏁', label: 'Chequered',        color: '#f3f4f6' },
-  'RETIREMENT':           { icon: '💀', label: 'Retirement',       color: '#6b7280' },
-  'PENALTY':              { icon: '⚠️', label: 'Penalty',          color: '#a855f7' },
-  'TRACK LIMITS':         { icon: '⚠️', label: 'Track Limits',     color: '#a855f7' },
-  'MECHANICAL':           { icon: '🔧', label: 'Mechanical',       color: '#6b7280' },
-  'DRS ENABLED':          { icon: '↗', label: 'DRS On',           color: '#38bdf8' },
-  'DRS DISABLED':         { icon: '↘', label: 'DRS Off',          color: '#94a3b8' },
-};
-
-const RAIN_INTENSITY_CONFIG = [
-  { min: 0,    max: 0,    label: 'Dry',      color: 'rgba(100,116,139,0.0)',  textColor: '#94a3b8' },
-  { min: 0.1,  max: 1,    label: 'Light Rain',  color: 'rgba(147,197,253,0.18)', textColor: '#93c5fd' },
-  { min: 1,    max: 2,    label: 'Moderate Rain',color: 'rgba(96,165,250,0.30)', textColor: '#60a5fa' },
-  { min: 2,    max: 99,   label: 'Heavy Rain',  color: 'rgba(37,99,235,0.42)',  textColor: '#3b82f6' },
-];
-
-/**
- * Convert a UTC timestamp string to the nearest lap number using laps date_start field.
- * Returns null if conversion is not possible.
- */
-function timestampToLap(timestamp, laps) {
-  if (!timestamp || !laps || laps.length === 0) return null;
-  const ts = new Date(timestamp).getTime();
-  if (isNaN(ts)) return null;
-  // Build a sorted list of [lap_number, lap_start_ms]
-  const lapStarts = laps
-    .filter(l => l.date_start)
-    .map(l => ({ lap: l.lap_number, t: new Date(l.date_start).getTime() }))
-    .sort((a, b) => a.t - b.t);
-  if (lapStarts.length === 0) return null;
-  // Find the lap whose start is closest but before the event
-  let best = lapStarts[0].lap;
-  for (const ls of lapStarts) {
-    if (ls.t <= ts) best = ls.lap;
-    else break;
-  }
-  return best;
-}
-
-/**
- * Build an array of event markers from race control messages.
- * Each entry: { lap, type, icon, label, color, message }
- */
-function buildEventMarkers(raceEvents, laps) {
-  if (!raceEvents || raceEvents.length === 0) return [];
-  const markers = [];
-  raceEvents.forEach(evt => {
-    const msgRaw = (evt.message || evt.flag || evt.category || '').toUpperCase().trim();
-    // Match to a known category
-    let matchedKey = null;
-    for (const key of Object.keys(EVENT_DISPLAY)) {
-      if (msgRaw.includes(key)) { matchedKey = key; break; }
-    }
-    // Also check category field explicitly
-    if (!matchedKey) {
-      const cat = (evt.category || '').toUpperCase().trim();
-      for (const key of Object.keys(EVENT_DISPLAY)) {
-        if (cat.includes(key)) { matchedKey = key; break; }
-      }
-    }
-    if (!matchedKey) return; // skip unknown
-    const cfg = EVENT_DISPLAY[matchedKey];
-    // Lap number: use lap_number field directly if present, else derive from date
-    let lapNum = evt.lap_number || null;
-    if (!lapNum && evt.date) lapNum = timestampToLap(evt.date, laps);
-    if (!lapNum) return;
-    markers.push({
-      lap: lapNum,
-      type: matchedKey,
-      icon: cfg.icon,
-      label: cfg.label,
-      color: cfg.color,
-      message: evt.message || matchedKey
-    });
-  });
-  return markers;
-}
-
-/**
- * Parse weather readings into rain segments.
- * Returns array of { startLap, endLap, maxIntensity, avgIntensity }
- */
-function parseRainSegments(weatherArr, laps) {
-  if (!weatherArr || weatherArr.length === 0) return [];
-  // Sort by date
-  const sorted = [...weatherArr].sort((a, b) => new Date(a.date) - new Date(b.date));
-  const segments = [];
-  let currentSeg = null;
-
-  sorted.forEach(entry => {
-    const intensity = parseFloat(entry.rainfall) || 0; // openf1 uses `rainfall` (mm)
-    const lap = timestampToLap(entry.date, laps);
-    if (!lap) return;
-    if (intensity > 0) {
-      if (!currentSeg) {
-        currentSeg = { startLap: lap, endLap: lap, maxIntensity: intensity, sum: intensity, count: 1 };
-      } else {
-        currentSeg.endLap = lap;
-        currentSeg.maxIntensity = Math.max(currentSeg.maxIntensity, intensity);
-        currentSeg.sum += intensity;
-        currentSeg.count++;
-      }
-    } else {
-      if (currentSeg) {
-        currentSeg.avgIntensity = currentSeg.sum / currentSeg.count;
-        segments.push(currentSeg);
-        currentSeg = null;
-      }
-    }
-  });
-  if (currentSeg) {
-    currentSeg.avgIntensity = currentSeg.sum / currentSeg.count;
-    segments.push(currentSeg);
-  }
-  return segments;
-}
-
-/**
- * Build a per-lap rainfall map: lap# → rainfall (mm), averaged across weather readings in that lap.
- */
-function buildLapRainfallMap(weatherArr, laps) {
-  const lapMap = {}; // lap# → {sum, count}
-  if (!weatherArr || weatherArr.length === 0) return lapMap;
-  weatherArr.forEach(entry => {
-    const intensity = parseFloat(entry.rainfall) || 0;
-    const lap = timestampToLap(entry.date, laps);
-    if (!lap) return;
-    if (!lapMap[lap]) lapMap[lap] = { sum: 0, count: 0 };
-    lapMap[lap].sum += intensity;
-    lapMap[lap].count++;
-  });
-  // Convert to averages
-  const result = {};
-  Object.entries(lapMap).forEach(([lap, { sum, count }]) => {
-    result[parseInt(lap)] = sum / count;
-  });
-  return result;
-}
-
-/**
- * Compute tire-switch statistics around rain periods.
- */
-function computeRainStats(weatherArr, laps, stints, drivers) {
-  if (!weatherArr || weatherArr.length === 0) return null;
-  const totalDrivers = drivers.length;
-  if (totalDrivers === 0) return null;
-
-  const lapRainfall = buildLapRainfallMap(weatherArr, laps);
-  const rainLaps = Object.entries(lapRainfall)
-    .filter(([, mm]) => mm > 0)
-    .map(([lap]) => parseInt(lap))
-    .sort((a, b) => a - b);
-
-  const raceStartedWet = rainLaps.length > 0 && rainLaps[0] <= 2;
-  let startWetPercent = null;
-  if (raceStartedWet) {
-    // Count drivers who started on WET or INTERMEDIATE
-    const wetStarters = drivers.filter(d => {
-      const firstStint = stints
-        .filter(s => s.driver_number === d.driver_number)
-        .sort((a, b) => a.stint_number - b.stint_number)[0];
-      const comp = (firstStint?.compound || '').toUpperCase();
-      return comp === 'WET' || comp === 'INTERMEDIATE';
-    });
-    startWetPercent = totalDrivers > 0 ? Math.round((wetStarters.length / totalDrivers) * 100) : 0;
-  }
-
-  // Find rain start/stop transition laps
-  const rainStartLaps = [];
-  const rainEndLaps = [];
-  let wasRaining = false;
-  const maxLap = laps.length > 0 ? Math.max(...laps.map(l => l.lap_number || 0)) : 0;
-  for (let lap = 1; lap <= maxLap; lap++) {
-    const isRaining = (lapRainfall[lap] || 0) > 0;
-    if (isRaining && !wasRaining) rainStartLaps.push(lap);
-    if (!isRaining && wasRaining) rainEndLaps.push(lap);
-    wasRaining = isRaining;
-  }
-
-  // For each transition, count drivers who switched compound within 5 laps
-  function driversWhoSwitchedNearLap(transitionLap, windowSize = 5) {
-    return drivers.filter(d => {
-      const driverStints = stints
-        .filter(s => s.driver_number === d.driver_number)
-        .sort((a, b) => a.stint_number - b.stint_number);
-      return driverStints.some((stint, idx) => {
-        if (idx === 0) return false;
-        const prev = driverStints[idx - 1];
-        const compChanged = (stint.compound || '').toUpperCase() !== (prev.compound || '').toUpperCase();
-        if (!compChanged) return false;
-        const switchLap = stint.lap_start || 1;
-        return switchLap >= transitionLap && switchLap <= transitionLap + windowSize;
-      });
-    }).length;
-  }
-
-  const rainStartStats = rainStartLaps.map(lap => ({
-    lap,
-    switched: driversWhoSwitchedNearLap(lap),
-    pct: totalDrivers > 0 ? Math.round((driversWhoSwitchedNearLap(lap) / totalDrivers) * 100) : 0
-  }));
-
-  const rainEndStats = rainEndLaps.map(lap => ({
-    lap,
-    switched: driversWhoSwitchedNearLap(lap),
-    pct: totalDrivers > 0 ? Math.round((driversWhoSwitchedNearLap(lap) / totalDrivers) * 100) : 0
-  }));
-
-  // Overall rainfall summary
-  const totalRainLaps = rainLaps.length;
-  const maxRainfall = Math.max(0, ...Object.values(lapRainfall));
-  const avgRainfallWhenWet = totalRainLaps > 0
-    ? rainLaps.reduce((s, l) => s + (lapRainfall[l] || 0), 0) / totalRainLaps
-    : 0;
-
-  return {
-    raceStartedWet,
-    startWetPercent,
-    rainStartStats,
-    rainEndStats,
-    lapRainfall,
-    totalRainLaps,
-    maxRainfall,
-    avgRainfallWhenWet
-  };
-}
-
-/**
- * Render the Weather & Events info card below the charts.
- */
-function renderWeatherEventsCard() {
-  const card = document.getElementById('weather-events-card');
-  if (!card) return;
-
-  const isRace = state.selectedSession?.session_name === 'Race';
-  const isSprint = state.selectedSession?.session_name === 'Sprint';
-  const isRaceSession = isRace || isSprint;
-
-  // --- Weather Section ---
-  const stats = state.rainStats;
-  let weatherHTML = '';
-  if (!stats || (state.weather || []).length === 0) {
-    weatherHTML = `<div class="we-no-data"><i class="fa-solid fa-cloud-sun"></i> No weather data available for this session.</div>`;
-  } else {
-    const { raceStartedWet, startWetPercent, rainStartStats, rainEndStats, totalRainLaps, maxRainfall } = stats;
-
-    // Rain status badge
-    const anyRain = totalRainLaps > 0;
-    const rainBadge = anyRain
-      ? `<span class="we-badge we-badge-rain">🌧️ Wet Session</span>`
-      : `<span class="we-badge we-badge-dry">☀️ Dry Session</span>`;
-
-    let rainfallDetail = '';
-    if (anyRain) {
-      rainfallDetail = `
-        <div class="we-stat-row">
-          <span class="we-stat-label">Rain Laps</span>
-          <span class="we-stat-value">${totalRainLaps} lap${totalRainLaps !== 1 ? 's' : ''}</span>
-        </div>
-        <div class="we-stat-row">
-          <span class="we-stat-label">Peak Rainfall</span>
-          <span class="we-stat-value">${maxRainfall.toFixed(1)} mm/h</span>
-        </div>`;
-
-      if (raceStartedWet && startWetPercent !== null) {
-        rainfallDetail += `
-        <div class="we-stat-row">
-          <span class="we-stat-label">Started on Wet/Inter</span>
-          <span class="we-stat-value we-pct">${startWetPercent}% of drivers</span>
-        </div>`;
-      }
-
-      if (isRaceSession) {
-        rainStartStats.forEach(r => {
-          rainfallDetail += `
-        <div class="we-stat-row">
-          <span class="we-stat-label">Tire switches ≤5 laps after rain <span class="we-lap-badge">Lap ${r.lap}</span></span>
-          <span class="we-stat-value we-pct">${r.pct}% (${r.switched}/${state.drivers.length})</span>
-        </div>`;
-        });
-        rainEndStats.forEach(r => {
-          rainfallDetail += `
-        <div class="we-stat-row">
-          <span class="we-stat-label">Tire switches ≤5 laps after rain stopped <span class="we-lap-badge">Lap ${r.lap}</span></span>
-          <span class="we-stat-value we-pct">${r.pct}% (${r.switched}/${state.drivers.length})</span>
-        </div>`;
-        });
-      }
-    }
-
-    weatherHTML = `
-      <div class="we-section">
-        <div class="we-section-header">${rainBadge}</div>
-        <div class="we-stats-grid">${rainfallDetail || '<div class="we-no-data">Dry throughout — no rain recorded.</div>'}</div>
-      </div>`;
-  }
-
-  // --- Events Section ---
-  const markers = state.eventMarkers || [];
-  let eventsHTML = '';
-  if (markers.length === 0) {
-    eventsHTML = `<div class="we-no-data"><i class="fa-solid fa-circle-info"></i> No race control events recorded.</div>`;
-  } else {
-    // Group by type, deduplicate nearby laps (same type within 2 laps), show timeline
-    const grouped = {};
-    markers.forEach(m => {
-      if (!grouped[m.type]) grouped[m.type] = [];
-      grouped[m.type].push(m.lap);
-    });
-
-    const rows = Object.entries(grouped).map(([type, lapList]) => {
-      const cfg = EVENT_DISPLAY[type] || { icon: '❓', label: type, color: '#6b7280' };
-      const lapBadges = [...new Set(lapList)].sort((a,b) => a-b)
-        .map(l => `<span class="we-lap-badge" style="background:${cfg.color}22;color:${cfg.color};border-color:${cfg.color}44">Lap ${l}</span>`)
-        .join(' ');
-      return `<div class="we-event-row">
-        <span class="we-event-icon">${cfg.icon}</span>
-        <span class="we-event-label">${cfg.label}</span>
-        <span class="we-event-laps">${lapBadges}</span>
-      </div>`;
-    });
-    eventsHTML = `<div class="we-events-list">${rows.join('')}</div>`;
-  }
-
-  card.innerHTML = `
-    <div class="we-two-col">
-      <div class="we-col">
-        <div class="we-col-title"><i class="fa-solid fa-cloud-rain"></i> Weather</div>
-        ${weatherHTML}
-      </div>
-      <div class="we-col">
-        <div class="we-col-title"><i class="fa-solid fa-flag"></i> Race Control Events</div>
-        ${eventsHTML}
-      </div>
-    </div>`;
-}
-
 // Master Render Charts function
 function renderCharts() {
   renderPaceChart();
@@ -1412,20 +978,11 @@ function renderPaceChart() {
     const { color } = getDriverDetails(driver.name_acronym, year, driver.driver_number, driver.team_colour ? `#${driver.team_colour}` : '#999999');
     const teamColor = color;
     
-    // Calculate IQR & threshold for outlier capping (pit stops / safety cars)
-    // Exclude out-laps, pit-in laps, and sub-30s glitches
+    // Calculate median for outlier capping
     const times = driverLaps.map(l => l.lap_duration).filter(t => t !== null && t > 30);
     times.sort((a, b) => a - b);
-    let outlierThreshold = Infinity;
-    if (times.length > 0) {
-      const q1 = times[Math.floor(times.length * 0.25)];
-      const med = times[Math.floor(times.length * 0.5)];
-      const q3 = times[Math.floor(times.length * 0.75)];
-      const iqr = q3 - q1;
-      // Industry-standard telemetry outlier fence: Q3 + 1.5*IQR or median * 1.15, whichever is higher
-      // to accommodate natural tire wear progression without chopping legitimate racing laps
-      outlierThreshold = Math.max(q3 + 1.5 * (iqr || (med * 0.05)), med * 1.15);
-    }
+    const median = times.length > 0 ? times[Math.floor(times.length / 2)] : 90;
+    const outlierThreshold = median * 1.15; // 15% slower than median is treated as pit/outlier
     
     // Map data points
     const dataPoints = labels.map(lapNum => {
@@ -1433,15 +990,9 @@ function renderPaceChart() {
       if (!lap || lap.lap_duration === null) return null;
       
       const duration = lap.lap_duration;
-      // Cap outliers if active: pit stops, SC periods, or slow in-laps
-      // Lap 1 is a standing start lap; don't filter Lap 1 unless it is extreme (e.g. crash/pit)
-      if (state.capOutliers) {
-        if (lapNum === 1) {
-          const med = times.length > 0 ? times[Math.floor(times.length * 0.5)] : 90;
-          if (duration > med * 1.40) return null; // Only drop lap 1 if catastrophic incident occurred
-        } else if (duration > outlierThreshold) {
-          return null;
-        }
+      // Cap outliers if active
+      if (state.capOutliers && duration > outlierThreshold) {
+        return null; // Return null so line breaks or we skip plotting outlier peaks
       }
       return duration;
     });
@@ -1462,82 +1013,9 @@ function renderPaceChart() {
   if (state.charts.pace) {
     state.charts.pace.destroy();
   }
-
-  // --- Custom inline plugin: draws rain bands + event markers on the pace chart ---
-  const weatherEventsPlugin = {
-    id: 'weatherEventsOverlay',
-    beforeDraw(chart) {
-      const { ctx: c, chartArea, scales } = chart;
-      if (!chartArea) return;
-      const xScale = scales.x;
-      const { top, bottom } = chartArea;
-      const chartHeight = bottom - top;
-
-      // 1. Rain bands (behind everything)
-      if (state.showWeatherOverlay && state.rainStats) {
-        const lapRainfall = state.rainStats.lapRainfall || {};
-        const maxLap = labels.length;
-        for (let lap = 1; lap <= maxLap; lap++) {
-          const mm = lapRainfall[lap] || 0;
-          if (mm <= 0) continue;
-          // Map intensity → colour
-          let bandColor = 'rgba(147,197,253,0.18)';
-          if (mm > 5) bandColor = 'rgba(37,99,235,0.42)';
-          else if (mm > 2) bandColor = 'rgba(96,165,250,0.30)';
-          // X pixel positions: each lap occupies one label slot
-          const lapIdx = lap - 1; // 0-indexed
-          const x0 = xScale.getPixelForValue(lapIdx) - (xScale.getPixelForValue(1) - xScale.getPixelForValue(0)) / 2;
-          const x1 = xScale.getPixelForValue(lapIdx) + (xScale.getPixelForValue(1) - xScale.getPixelForValue(0)) / 2;
-          c.save();
-          c.fillStyle = bandColor;
-          c.fillRect(x0, top, x1 - x0, chartHeight);
-          c.restore();
-        }
-      }
-
-      // 2. Event marker lines + icons (bottom of chart area)
-      if (state.showEventMarkers && state.eventMarkers && state.eventMarkers.length > 0) {
-        const iconY = bottom - 6;
-        const markerH = 12;
-        // Group markers by lap so icons don't overlap
-        const byLap = {};
-        state.eventMarkers.forEach(m => {
-          if (!byLap[m.lap]) byLap[m.lap] = [];
-          byLap[m.lap].push(m);
-        });
-        Object.entries(byLap).forEach(([lapStr, evts]) => {
-          const lap = parseInt(lapStr);
-          const lapIdx = lap - 1;
-          if (lapIdx < 0 || lapIdx >= labels.length) return;
-          const x = xScale.getPixelForValue(lapIdx);
-          c.save();
-          // Draw a thin vertical line
-          const lineColor = evts[0].color || '#f97316';
-          c.strokeStyle = lineColor;
-          c.lineWidth = 1.5;
-          c.setLineDash([3, 3]);
-          c.beginPath();
-          c.moveTo(x, top);
-          c.lineTo(x, bottom - markerH - 2);
-          c.stroke();
-          c.setLineDash([]);
-          // Draw icon text at bottom
-          c.font = '11px sans-serif';
-          c.textAlign = 'center';
-          c.textBaseline = 'bottom';
-          // Stack multiple icons side by side
-          evts.forEach((evt, i) => {
-            c.fillText(evt.icon, x + (i - (evts.length - 1) / 2) * 14, iconY);
-          });
-          c.restore();
-        });
-      }
-    }
-  };
-
+  
   state.charts.pace = new Chart(ctx, {
     type: 'line',
-    plugins: [weatherEventsPlugin],
     data: {
       labels: labels,
       datasets: datasets
@@ -1548,9 +1026,6 @@ function renderPaceChart() {
       interaction: {
         mode: 'index',
         intersect: false
-      },
-      layout: {
-        padding: { bottom: 18 } // Extra space for event icons at the bottom
       },
       plugins: {
         legend: {
@@ -1578,26 +1053,6 @@ function renderPaceChart() {
                 label += formatLapTime(context.parsed.y);
               }
               return label;
-            },
-            afterBody: function(contexts) {
-              if (!contexts || contexts.length === 0) return [];
-              const lapIdx = contexts[0].dataIndex;
-              const lap = lapIdx + 1;
-              const lines = [];
-              // Add rainfall info
-              if (state.showWeatherOverlay && state.rainStats) {
-                const mm = (state.rainStats.lapRainfall || {})[lap] || 0;
-                if (mm > 0) {
-                  const label = mm > 5 ? '🌧️ Heavy Rain' : mm > 2 ? '🌧️ Moderate Rain' : '🌦️ Light Rain';
-                  lines.push(`${label} (${mm.toFixed(1)} mm/h)`);
-                }
-              }
-              // Add event markers
-              if (state.showEventMarkers && state.eventMarkers) {
-                const evts = state.eventMarkers.filter(m => m.lap === lap);
-                evts.forEach(e => lines.push(`${e.icon} ${e.label}`));
-              }
-              return lines;
             }
           }
         }
@@ -1614,7 +1069,7 @@ function renderPaceChart() {
             color: '#9ca3af',
             font: { family: 'Inter' },
             callback: function(value) {
-              return formatLapTime(value).substring(0, 7);
+              return formatLapTime(value).substring(0, 7); // truncate decimal ms for cleaner axis
             }
           },
           title: { display: true, text: 'Lap Time', color: '#6b7280', font: { family: 'Inter', weight: 600 } }
@@ -1661,32 +1116,10 @@ function renderStintsChart() {
       const { number } = getDriverDetails(driver.name_acronym, year, driver.driver_number);
       const label = number ? `#${number} ${driver.name_acronym}` : driver.name_acronym;
 
-      // Sort ALL driver stints first to know correct sequence indices, and consolidate
-      // identical compounds if consecutive without an actual pit stop or change
-      const rawStints = state.stints
+      // Sort ALL driver stints first to know correct sequence indices
+      const driverStints = state.stints
         .filter(s => s.driver_number === driver.driver_number)
         .sort((a, b) => a.stint_number - b.stint_number);
-
-      const driverPits = (state.pitStops || []).filter(p => p.driver_number === driver.driver_number);
-
-      // Merge back-to-back same-compound stints if no pit stop occurred between them
-      const driverStints = [];
-      rawStints.forEach(stint => {
-        if (driverStints.length === 0) {
-          driverStints.push({ ...stint });
-        } else {
-          const prev = driverStints[driverStints.length - 1];
-          const sameComp = (prev.compound || '').toUpperCase() === (stint.compound || '').toUpperCase();
-          const hasPit = driverPits.some(p => p.lap_number >= prev.lap_start && p.lap_number <= (stint.lap_start || stint.lap_end));
-          
-          if (sameComp && !hasPit) {
-            // Merge into single continuous stint
-            prev.lap_end = Math.max(prev.lap_end || 0, stint.lap_end || 0);
-          } else {
-            driverStints.push({ ...stint });
-          }
-        }
-      });
         
       driverStints.forEach((stint, idx) => {
         if ((stint.compound || 'UNKNOWN').toUpperCase() !== comp) return;
@@ -1761,8 +1194,8 @@ function renderStintsChart() {
             label: function(context) {
               const bounds = context.raw.x;
               const compound = context.dataset.label;
-              const lapsNum = Math.max(1, bounds[1] - bounds[0]);
-              return `${compound} Stint: Laps ${bounds[0]} - ${bounds[1]} (~${lapsNum} laps)`;
+              const lapsNum = bounds[1] - bounds[0] + 1;
+              return `${compound} Stint: Laps ${bounds[0]} - ${bounds[1]} (${lapsNum} laps)`;
             }
           }
         }
@@ -1848,7 +1281,6 @@ async function renderSessionStandings() {
   const sKey = state.selectedSession.session_key;
   const isRace = state.selectedSession.session_name === 'Race';
   const isSprint = state.selectedSession.session_name === 'Sprint';
-  const isPractice = (state.selectedSession.session_name || '').toLowerCase().includes('practice');
   const now = new Date();
   const isFinished = new Date(state.selectedSession.date_end) < now;
 
@@ -1882,58 +1314,31 @@ async function renderSessionStandings() {
     }
 
     // Find latest position
-    // For Practice sessions, rank strictly by best lap time rather than queue position
+    const dPositions = positionsRes.filter(p => p.driver_number === d.driver_number);
     let pos = 99;
-    if (isPractice) {
-      pos = bestLap ? bestLap : 999;
+    if (dPositions.length > 0) {
+      dPositions.sort((a, b) => new Date(b.date) - new Date(a.date));
+      pos = dPositions[0].position;
     } else {
-      const dPositions = positionsRes.filter(p => p.driver_number === d.driver_number);
-      if (dPositions.length > 0) {
-        dPositions.sort((a, b) => new Date(b.date) - new Date(a.date));
-        pos = dPositions[0].position;
-      } else {
-        // Fallback ranking by best lap time
-        pos = bestLap ? bestLap : 999;
-      }
+      // Fallback ranking by best lap time
+      pos = bestLap ? bestLap : 999;
     }
 
     // Find latest interval/gap
-    // For Practice sessions, intervals endpoint is often empty or unavailable, so we compute gap to fastest lap
+    const dIntervals = intervalsRes.filter(i => i.driver_number === d.driver_number);
     let gapText = '--';
-    if (isPractice) {
-      if (bestLap && overallFastestLap && overallFastestLap !== Infinity) {
-        const diff = bestLap - overallFastestLap;
-        if (diff <= 0.0001) {
-          gapText = 'LEADER';
-        } else {
-          gapText = `+${diff.toFixed(3)}s`;
-        }
+    if (dIntervals.length > 0) {
+      dIntervals.sort((a, b) => new Date(b.date) - new Date(a.date));
+      const latestInt = dIntervals[0];
+      if (latestInt.gap_to_leader === null || latestInt.gap_to_leader === 0) {
+        gapText = pos === 1 ? 'LEADER' : '--';
+      } else if (typeof latestInt.gap_to_leader === 'string') {
+        gapText = latestInt.gap_to_leader;
+      } else {
+        gapText = `+${latestInt.gap_to_leader.toFixed(3)}s`;
       }
-    } else {
-      const dIntervals = intervalsRes.filter(i => i.driver_number === d.driver_number);
-      if (dIntervals.length > 0) {
-        dIntervals.sort((a, b) => new Date(b.date) - new Date(a.date));
-        // For race/sprint: find the last interval with a meaningful gap.
-        // The fastest-lap driver's final interval may show gap_to_leader===0 (they crossed
-        // the line last in a telemetry snapshot). Walk backwards to find the last non-null,
-        // non-zero reading; only fall back to 0 if truly P1.
-        let chosenInt = dIntervals[0];
-        if ((chosenInt.gap_to_leader === null || chosenInt.gap_to_leader === 0) && pos !== 1) {
-          const nonZero = dIntervals.find(i => i.gap_to_leader !== null && i.gap_to_leader !== 0);
-          if (nonZero) chosenInt = nonZero;
-        }
-        if (pos === 1 && (chosenInt.gap_to_leader === null || chosenInt.gap_to_leader === 0)) {
-          gapText = 'LEADER';
-        } else if (chosenInt.gap_to_leader === null || chosenInt.gap_to_leader === 0) {
-          gapText = '--';
-        } else if (typeof chosenInt.gap_to_leader === 'string') {
-          gapText = chosenInt.gap_to_leader;
-        } else {
-          gapText = `+${chosenInt.gap_to_leader.toFixed(3)}s`;
-        }
-      } else if (pos === 1) {
-        gapText = 'LEADER';
-      }
+    } else if (pos === 1) {
+      gapText = 'LEADER';
     }
 
     return {
@@ -1995,7 +1400,6 @@ async function renderSessionStandings() {
     const year = document.getElementById('year-select')?.value || '2024';
     const acronym = stat.driver.name_acronym;
     const { number, color } = getDriverDetails(acronym, year, stat.driver.driver_number, stat.driver.team_colour ? `#${stat.driver.team_colour}` : '#777777');
-    const friendlyTeam = getFriendlyTeamName(stat.driver.team_name);
 
     // Gap Pill
     const gapClass = stat.gapText === 'LEADER' ? 'gap-pill' : 'gap-pill';
@@ -2007,11 +1411,11 @@ async function renderSessionStandings() {
           <span class="driver-badge" style="--team-color: ${color}; color: ${getContrastColor(color)}; margin-right: 8px;">${number}</span>
           <div>
             <div class="driver-name-cell">${stat.driver.full_name || stat.driver.name_acronym}</div>
-            <div class="driver-num-cell">${friendlyTeam}</div>
+            <div class="driver-num-cell">${stat.driver.team_name || 'F1 Team'}</div>
           </div>
         </div>
       </td>
-      <td>${friendlyTeam}</td>
+      <td>${stat.driver.team_name || '--'}</td>
       <td>${stat.lapsCount}</td>
       <td>${bestLapHtml}</td>
       <td><span class="${gapClass}">${stat.gapText}</span></td>
@@ -2044,7 +1448,7 @@ async function loadSeasonStandingsFromErgast(year) {
     const driversList = dStandings.map(item => {
       const d = item.Driver;
       const c = item.Constructors?.[0] || {};
-      const teamName = getFriendlyTeamName(c.name);
+      const teamName = c.name || 'Unknown Team';
       const colour = TEAM_HEX_MAP[teamName] || '777777';
       return {
         driver_number: d.permanentNumber || '--',
@@ -2060,7 +1464,7 @@ async function loadSeasonStandingsFromErgast(year) {
 
     const constructorsList = cStandings.map(item => {
       const c = item.Constructor;
-      const teamName = getFriendlyTeamName(c.name);
+      const teamName = c.name || 'Unknown Team';
       const colour = TEAM_HEX_MAP[teamName] || '777777';
       return {
         team: teamName,
@@ -2080,15 +1484,14 @@ async function loadSeasonStandingsFromErgast(year) {
 
 async function loadSeasonStoryFromErgast(year) {
   try {
-    const offsets = [0, 100, 200, 300, 400, 500];
+    const offsets = [0, 100, 200, 300, 400];
     const pages = await Promise.all([
       ...offsets.map(off => fetch(`${JOLPI_BASE}/${year}/results.json?limit=100&offset=${off}`).then(r => r.json()).catch(() => null)),
-      fetch(`${JOLPI_BASE}/${year}/sprint.json?limit=100&offset=0`).then(r => r.json()).catch(() => null),
-      fetch(`${JOLPI_BASE}/${year}/sprint.json?limit=100&offset=100`).then(r => r.json()).catch(() => null)
+      fetch(`${JOLPI_BASE}/${year}/sprint.json?limit=100`).then(r => r.json()).catch(() => null)
     ]);
 
     const allRoundsMap = {};
-    pages.slice(0, offsets.length).forEach(page => {
+    pages.slice(0, 5).forEach(page => {
       const races = page?.MRData?.RaceTable?.Races || [];
       races.forEach(r => {
         const roundNum = parseInt(r.round);
@@ -2099,15 +1502,13 @@ async function loadSeasonStoryFromErgast(year) {
       });
     });
 
-    const sprintPages = pages.slice(offsets.length);
-    sprintPages.forEach(sprintPage => {
-      const sprintRaces = sprintPage?.MRData?.RaceTable?.Races || [];
-      sprintRaces.forEach(r => {
-        const roundNum = parseInt(r.round);
-        if (allRoundsMap[roundNum]) {
-          allRoundsMap[roundNum].sprintResults.push(...r.SprintResults);
-        }
-      });
+    const sprintPage = pages[5];
+    const sprintRaces = sprintPage?.MRData?.RaceTable?.Races || [];
+    sprintRaces.forEach(r => {
+      const roundNum = parseInt(r.round);
+      if (allRoundsMap[roundNum]) {
+        allRoundsMap[roundNum].sprintResults.push(...r.SprintResults);
+      }
     });
 
     const rounds = Object.values(allRoundsMap).sort((a, b) => a.round - b.round);
@@ -2126,7 +1527,7 @@ async function loadSeasonStoryFromErgast(year) {
 
       rnd.sprintResults.forEach(res => {
         const code = res.Driver.code || res.Driver.familyName.substring(0, 3).toUpperCase();
-        const team = getFriendlyTeamName(res.Constructor.name);
+        const team = res.Constructor.name;
         const pts = parseFloat(res.points) || 0;
         driverTotals[code] = (driverTotals[code] || 0) + pts;
         constructorTotals[team] = (constructorTotals[team] || 0) + pts;
@@ -2134,7 +1535,7 @@ async function loadSeasonStoryFromErgast(year) {
 
       rnd.results.forEach(res => {
         const code = res.Driver.code || res.Driver.familyName.substring(0, 3).toUpperCase();
-        const team = getFriendlyTeamName(res.Constructor.name);
+        const team = res.Constructor.name;
         const pts = parseFloat(res.points) || 0;
         const pos = parseInt(res.position);
         const colour = TEAM_HEX_MAP[team] || '777777';
@@ -2549,7 +1950,7 @@ function initLapAnalyticsUI() {
   const currentYear = document.getElementById('year-select')?.value || DEFAULT_YEAR;
   state.drivers.forEach(d => {
     const details = getDriverDetails(d.name_acronym, currentYear, d.driver_number);
-    const teamName = getFriendlyTeamName(details.team || d.team_name);
+    const teamName = details.team || d.team_name || 'F1 Team';
     const label = details.number ? `#${details.number} ${d.name_acronym} (${teamName})` : `${d.name_acronym} (${teamName})`;
     const optA = document.createElement('option');
     optA.value = d.driver_number;
@@ -2994,15 +2395,13 @@ async function renderLapAnalyticsTrackOverlay(statsA, statsB, driverAObj, detail
 
       const startMs = new Date(startIso).getTime();
       const endMs = startMs + (dur * 1000);
-      // Ensure UTC ISO string without URL-encoding issues (+ converted to space)
-      const cleanStartIso = new Date(startMs).toISOString();
-      const cleanEndIso = new Date(endMs).toISOString();
+      const endIso = new Date(endMs).toISOString();
 
       const params = {
         session_key: state.selectedSession.session_key,
         driver_number: driverNum,
-        'date>': cleanStartIso,
-        'date<': cleanEndIso
+        'date>': startIso,
+        'date<': endIso
       };
 
       const locs = await fetchJSONSafely('location', params);
@@ -3479,11 +2878,6 @@ function toggleLapAnimation() {
     // Play
     lapAnimation.active = true;
     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
-
-    if (lapAnimation.timerId) {
-      clearInterval(lapAnimation.timerId);
-      lapAnimation.timerId = null;
-    }
 
     if (lapAnimation.currentTime < startTime || lapAnimation.currentTime >= endTime) {
       lapAnimation.currentTime = startTime;

@@ -174,12 +174,6 @@
                 <button id="toggle-outliers-btn" class="btn btn-outline btn-active">
                   <i class="fa-solid fa-filter"></i> Cap Outliers
                 </button>
-                <button id="toggle-weather-btn" class="btn btn-outline btn-active">
-                  <i class="fa-solid fa-cloud-rain"></i> Weather
-                </button>
-                <button id="toggle-events-btn" class="btn btn-outline btn-active">
-                  <i class="fa-solid fa-flag"></i> Events
-                </button>
               </div>
             </div>
             <div class="chart-wrapper">
@@ -244,21 +238,6 @@
               </table>
             </div>
           </div>
-        </div>
-
-          <!-- Weather & Race Events Card -->
-          <div class="chart-card" style="margin-top: 24px;">
-            <div class="chart-header">
-              <div class="chart-title-group">
-                <h3><i class="fa-solid fa-cloud-bolt"></i> Weather &amp; Race Events</h3>
-                <p class="chart-subtitle">Rain intensity, tire-switch statistics, and race control events by lap.</p>
-              </div>
-            </div>
-            <div id="weather-events-card" class="weather-events-body">
-              <div class="we-no-data"><i class="fa-solid fa-spinner fa-spin"></i> Loading weather &amp; event data...</div>
-            </div>
-          </div>
-
         </div>
 
         <!-- TAB 2: Lap Analytics -->
@@ -479,7 +458,7 @@
                   </button>
                 </div>
               </div>
-              <div class="track-canvas-wrapper" style="position: relative; width: 100%; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.25); border-radius: 12px; overflow: hidden; cursor: grab;">
+              <div class="track-canvas-wrapper" style="position: relative; width: 100; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.25); border-radius: 12px; overflow: hidden; cursor: grab;">
                 
                 <!-- Floating Live Telemetry Timing Overlay Box -->
                 <div id="track-live-timing-overlay" style="position: absolute; top: 16px; left: 16px; background: rgba(16, 19, 27, 0.88); backdrop-filter: blur(8px); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; gap: 8px; z-index: 100; font-family: 'Outfit', sans-serif; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
