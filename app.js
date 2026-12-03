@@ -112,21 +112,21 @@ function getAlternateColor(hex) {
   const hue2rgb = t => {
     if (t < 0) t += 1;
     if (t > 1) t -= 1;
-    if (t < 1/6) return p + (q - p) * 6 * t;
-    if (t < 1/2) return q;
-    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
     return p;
   };
-  const newR = Math.round(hue2rgb(h + 1/3) * 255);
+  const newR = Math.round(hue2rgb(h + 1 / 3) * 255);
   const newG = Math.round(hue2rgb(h) * 255);
-  const newB = Math.round(hue2rgb(h - 1/3) * 255);
+  const newB = Math.round(hue2rgb(h - 1 / 3) * 255);
   return '#' + ((1 << 24) + (newR << 16) + (newG << 8) + newB).toString(16).slice(1);
 }
 
 // Dynamically updates year-tied roster, driver numbers & points-based teammate colors
 async function updateActiveYearRoster(year) {
   setStatus(`Updating dynamic F1 roster for ${year}...`, true);
-  
+
   // 1. Get standings points
   let standings = championshipCache[year];
   if (!standings) {
@@ -135,7 +135,7 @@ async function updateActiveYearRoster(year) {
       championshipCache[year] = standings;
     }
   }
-  
+
   if (!standings) {
     activeYearRoster = {};
     setStatus('Ready');
@@ -326,7 +326,7 @@ async function fetchJSONSafely(endpoint, params = {}, retries = 4) {
 function setStatus(text, isLoading = false) {
   const statusText = document.getElementById('status-text');
   const spinner = document.getElementById('loading-spinner');
-  
+
   statusText.textContent = text;
   if (isLoading) {
     spinner.classList.remove('hidden');
@@ -348,7 +348,7 @@ function setupEventListeners() {
   document.getElementById('session-select').addEventListener('change', handleSessionChange);
   document.getElementById('driver-search').addEventListener('input', handleDriverSearch);
   document.getElementById('toggle-outliers-btn').addEventListener('click', handleToggleOutliers);
-  
+
   document.getElementById('select-all-btn').addEventListener('click', () => {
     const year = document.getElementById('year-select')?.value || '2024';
     if (activeTabId === 'panel-drivers-champ') {
@@ -406,7 +406,7 @@ function setupEventListeners() {
       }
     });
   }
-  
+
   setupTabListeners();
 }
 
@@ -417,23 +417,23 @@ async function loadInitialSetup() {
     // We fetch sessions of the selected year
     const year = document.getElementById('year-select').value;
     await fetchSessionsForYear(year);
-    
+
     // Select default meeting/session
     const meetingSelect = document.getElementById('meeting-select');
     const sessionSelect = document.getElementById('session-select');
-    
+
     let defaultSession;
-    
+
     // If we loaded 2024, try to look for our DEFAULT_SESSION_KEY (9472)
     if (year === '2024') {
       defaultSession = state.sessions.find(s => s.session_key === DEFAULT_SESSION_KEY);
     }
-    
+
     // If not found (or another year), find the latest completed session of that year
     if (!defaultSession && state.sessions.length > 0) {
       const now = new Date();
       const completed = state.sessions.filter(s => new Date(s.date_end) < now);
-      
+
       if (completed.length > 0) {
         // Sort by date descending to get the most recent event first
         completed.sort((a, b) => new Date(b.date_start) - new Date(a.date_start));
@@ -445,13 +445,13 @@ async function loadInitialSetup() {
         defaultSession = state.sessions[0];
       }
     }
-    
+
     if (defaultSession) {
       meetingSelect.value = defaultSession.meeting_key;
       // Trigger session population
       populateSessionsDropdown(defaultSession.meeting_key);
       sessionSelect.value = defaultSession.session_key;
-      
+
       // Load the data
       await loadSessionData(defaultSession.session_key);
     } else {
@@ -477,13 +477,13 @@ async function loadInitialSetup() {
 // Fetch sessions list for a specific year
 async function fetchSessionsForYear(year) {
   const data = await fetchJSONSafely('sessions', { year });
-  
+
   state.sessions = data;
-  
+
   // Extract unique meetings (Grand Prix events)
   const uniqueMeetings = [];
   const seenMeetings = new Set();
-  
+
   data.forEach(session => {
     if (!seenMeetings.has(session.meeting_key)) {
       seenMeetings.add(session.meeting_key);
@@ -496,11 +496,11 @@ async function fetchSessionsForYear(year) {
       });
     }
   });
-  
+
   // Sort meetings by date ascending
   uniqueMeetings.sort((a, b) => a.date_start - b.date_start);
   state.meetings = uniqueMeetings;
-  
+
   populateMeetingsDropdown();
 
   // Compute dynamic driver colors and numbers based on standings points and first race session
@@ -510,24 +510,24 @@ async function fetchSessionsForYear(year) {
 function populateMeetingsDropdown() {
   const select = document.getElementById('meeting-select');
   select.innerHTML = '';
-  
+
   state.meetings.forEach(m => {
     const opt = document.createElement('option');
     opt.value = m.meeting_key;
     opt.textContent = `${m.meeting_name} (${m.circuit_short_name})`;
     select.appendChild(opt);
   });
-  
+
   select.disabled = false;
 }
 
 function populateSessionsDropdown(meetingKey) {
   const select = document.getElementById('session-select');
   select.innerHTML = '';
-  
+
   const mKey = parseInt(meetingKey);
   const filtered = state.sessions.filter(s => s.meeting_key === mKey);
-  
+
   // Sort sessions: Practice -> Qualifying -> Race
   const sessionOrder = { 'Practice 1': 1, 'Practice 2': 2, 'Practice 3': 3, 'Qualifying': 4, 'Sprint': 5, 'Race': 6 };
   filtered.sort((a, b) => {
@@ -535,14 +535,14 @@ function populateSessionsDropdown(meetingKey) {
     const orderB = sessionOrder[b.session_name] || 99;
     return orderA - orderB;
   });
-  
+
   filtered.forEach(s => {
     const opt = document.createElement('option');
     opt.value = s.session_key;
     opt.textContent = s.session_name;
     select.appendChild(opt);
   });
-  
+
   select.disabled = false;
 }
 
@@ -593,26 +593,26 @@ async function loadSessionData(sessionKey) {
   document.getElementById('year-select').disabled = true;
   document.getElementById('meeting-select').disabled = true;
   document.getElementById('session-select').disabled = true;
-  
+
   const sKey = parseInt(sessionKey);
   state.selectedSession = state.sessions.find(s => s.session_key === sKey);
-  
+
   // Reset local state selection
   state.selectedDrivers.clear();
-  
+
   try {
     if (Number.isNaN(sKey)) {
       throw new Error("Invalid session key selected");
     }
-    
+
     // Batch API calls to respect OpenF1's 3 requests/sec rate limit
     const [driversRes, lapsRes] = await Promise.all([
       fetchJSONSafely('drivers', { session_key: sKey }),
       fetchJSONSafely('laps', { session_key: sKey })
     ]);
-    
+
     await sleep(350); // Pause to stay under burst rate limits
-    
+
     let [stintsRes, pitsRes] = await Promise.all([
       fetchJSONSafely('stints', { session_key: sKey }),
       fetchJSONSafely('pit', { session_key: sKey })
@@ -622,29 +622,29 @@ async function loadSessionData(sessionKey) {
     if (currentLoadId !== activeLoadId) {
       return;
     }
-    
+
     // 1. Process Drivers
     // Sort drivers by broadcast name or acronym
     state.drivers = driversRes.sort((a, b) => a.name_acronym.localeCompare(b.name_acronym));
-    
+
     // 2. Process Laps
     // Filter out null/invalid lap durations, convert durations to numbers
     state.laps = lapsRes.map(l => ({
       ...l,
       lap_duration: l.lap_duration ? parseFloat(l.lap_duration) : null
     }));
-    
+
     // 3. Process Stints
     state.stints = stintsRes;
-    
+
     // 4. Process Pit Stops
     state.pitStops = pitsRes;
-    
+
     // Auto-select top 3 drivers on initial load to make chart interactive right away
     if (state.drivers.length > 0) {
       const defaultAcronyms = ['VER', 'HAM', 'LEC', 'NOR', 'ALO'];
       let selectedCount = 0;
-      
+
       // Try to select drivers matching preferred acronyms first
       state.drivers.forEach(d => {
         if (defaultAcronyms.includes(d.name_acronym) && selectedCount < 4) {
@@ -652,20 +652,20 @@ async function loadSessionData(sessionKey) {
           selectedCount++;
         }
       });
-      
+
       // If we couldn't find any or not enough, select the first 3
       if (state.selectedDrivers.size === 0) {
         state.drivers.slice(0, 3).forEach(d => state.selectedDrivers.add(d.driver_number));
       }
     }
-    
+
     // Populate UI components
     updateDriverListUI();
     calculateAndRenderMetrics();
     renderCharts();
     renderSessionStandings();
     renderActiveTabContent();
-    
+
     const meetingName = state.selectedSession.meeting_name || `${state.selectedSession.country_name} GP` || 'Unknown GP';
     setStatus(`Loaded data for ${meetingName} - ${state.selectedSession.session_name}`);
   } catch (error) {
@@ -705,8 +705,8 @@ function updateDriverListUI() {
 
     const filtered = driversList.filter(d => {
       return d.name.toLowerCase().includes(searchQuery) ||
-             d.acronym.toLowerCase().includes(searchQuery) ||
-             d.team.toLowerCase().includes(searchQuery);
+        d.acronym.toLowerCase().includes(searchQuery) ||
+        d.team.toLowerCase().includes(searchQuery);
     });
 
     filtered.forEach(d => {
@@ -898,14 +898,14 @@ function calculateAndRenderMetrics() {
     const fastestLapObj = validLaps.reduce((prev, curr) => (prev.lap_duration < curr.lap_duration) ? prev : curr);
     const driver = state.drivers.find(d => d.driver_number === fastestLapObj.driver_number);
     const driverName = driver ? driver.name_acronym : `#${fastestLapObj.driver_number}`;
-    
+
     document.getElementById('val-fastest-lap').textContent = formatLapTime(fastestLapObj.lap_duration);
     document.getElementById('sub-fastest-lap').textContent = `Driver: ${driverName} (Lap ${fastestLapObj.lap_number})`;
   } else {
     document.getElementById('val-fastest-lap').textContent = '--:--.---';
     document.getElementById('sub-fastest-lap').textContent = 'Driver: --';
   }
-  
+
   // 2. Average Lap Time
   if (validLaps.length > 0) {
     const sum = validLaps.reduce((acc, curr) => acc + curr.lap_duration, 0);
@@ -916,12 +916,12 @@ function calculateAndRenderMetrics() {
     document.getElementById('val-avg-lap').textContent = '--:--.---';
     document.getElementById('sub-avg-lap').textContent = 'Session average';
   }
-  
+
   // 3. Stints counts
   const compounds = new Set(state.stints.map(s => s.compound).filter(Boolean));
   document.getElementById('val-total-stints').textContent = state.stints.length.toString();
   document.getElementById('sub-total-stints').textContent = `${compounds.size} compounds used: ${Array.from(compounds).join(', ')}`;
-  
+
   // 4. Pit stops count
   document.getElementById('val-total-pits').textContent = state.pitStops.length.toString();
   document.getElementById('sub-total-pits').textContent = `Pit stops recorded in session`;
@@ -937,7 +937,7 @@ function renderCharts() {
 function renderPaceChart() {
   const ctx = document.getElementById('paceChart').getContext('2d');
   const emptyState = document.getElementById('pace-empty-state');
-  
+
   if (state.selectedDrivers.size === 0) {
     if (state.charts.pace) {
       state.charts.pace.destroy();
@@ -947,48 +947,48 @@ function renderPaceChart() {
     return;
   }
   emptyState.classList.add('hidden');
-  
+
   // Build chart datasets
   const datasets = [];
   let maxLap = 0;
-  
+
   // Group laps by driver number
   const lapsByDriver = {};
   state.selectedDrivers.forEach(driverNum => {
     lapsByDriver[driverNum] = state.laps
       .filter(l => l.driver_number === driverNum)
       .sort((a, b) => a.lap_number - b.lap_number);
-      
+
     if (lapsByDriver[driverNum].length > 0) {
       const driverMaxLap = lapsByDriver[driverNum][lapsByDriver[driverNum].length - 1].lap_number;
       if (driverMaxLap > maxLap) maxLap = driverMaxLap;
     }
   });
-  
+
   // Create labels: Laps 1 to maxLap
   const labels = Array.from({ length: maxLap }, (_, i) => i + 1);
-  
+
   const year = document.getElementById('year-select')?.value || '2024';
-  
+
   state.selectedDrivers.forEach(driverNum => {
     const driver = state.drivers.find(d => d.driver_number === driverNum);
     if (!driver) return;
-    
+
     const driverLaps = lapsByDriver[driverNum];
     const { color } = getDriverDetails(driver.name_acronym, year, driver.driver_number, driver.team_colour ? `#${driver.team_colour}` : '#999999');
     const teamColor = color;
-    
+
     // Calculate median for outlier capping
     const times = driverLaps.map(l => l.lap_duration).filter(t => t !== null && t > 30);
     times.sort((a, b) => a - b);
     const median = times.length > 0 ? times[Math.floor(times.length / 2)] : 90;
     const outlierThreshold = median * 1.15; // 15% slower than median is treated as pit/outlier
-    
+
     // Map data points
     const dataPoints = labels.map(lapNum => {
       const lap = driverLaps.find(l => l.lap_number === lapNum);
       if (!lap || lap.lap_duration === null) return null;
-      
+
       const duration = lap.lap_duration;
       // Cap outliers if active
       if (state.capOutliers && duration > outlierThreshold) {
@@ -996,7 +996,7 @@ function renderPaceChart() {
       }
       return duration;
     });
-    
+
     datasets.push({
       label: driver.name_acronym,
       data: dataPoints,
@@ -1009,11 +1009,11 @@ function renderPaceChart() {
       pointHoverRadius: 5
     });
   });
-  
+
   if (state.charts.pace) {
     state.charts.pace.destroy();
   }
-  
+
   state.charts.pace = new Chart(ctx, {
     type: 'line',
     data: {
@@ -1046,7 +1046,7 @@ function renderPaceChart() {
           titleFont: { family: 'Outfit', weight: 'bold' },
           bodyFont: { family: 'Inter' },
           callbacks: {
-            label: function(context) {
+            label: function (context) {
               let label = context.dataset.label || '';
               if (label) label += ': ';
               if (context.parsed.y !== null) {
@@ -1068,7 +1068,7 @@ function renderPaceChart() {
           ticks: {
             color: '#9ca3af',
             font: { family: 'Inter' },
-            callback: function(value) {
+            callback: function (value) {
               return formatLapTime(value).substring(0, 7); // truncate decimal ms for cleaner axis
             }
           },
@@ -1083,7 +1083,7 @@ function renderPaceChart() {
 function renderStintsChart() {
   const ctx = document.getElementById('stintsChart').getContext('2d');
   const emptyState = document.getElementById('stints-empty-state');
-  
+
   if (state.selectedDrivers.size === 0) {
     if (state.charts.stints) {
       state.charts.stints.destroy();
@@ -1093,25 +1093,25 @@ function renderStintsChart() {
     return;
   }
   emptyState.classList.add('hidden');
-  
+
   const year = document.getElementById('year-select')?.value || '2024';
 
   // Find selected drivers ordered in same order as sidebar
   const selectedDriverList = state.drivers.filter(d => state.selectedDrivers.has(d.driver_number));
-  
+
   // Generate dynamic labels containing both the driver number and acronym
   const driverLabels = selectedDriverList.map(d => {
     const { number } = getDriverDetails(d.name_acronym, year, d.driver_number);
     return number ? `#${number} ${d.name_acronym}` : d.name_acronym;
   });
-  
+
   // We represent stints by compounds: SOFT, MEDIUM, HARD, INTERMEDIATE, WET
   const compoundsList = ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET'];
-  
+
   // Restructure datasets format using floating bar data format: { x: [start, end], y: 'Label' }
   const formattedDatasets = compoundsList.map(comp => {
     const dataPoints = [];
-    
+
     selectedDriverList.forEach(driver => {
       const { number } = getDriverDetails(driver.name_acronym, year, driver.driver_number);
       const label = number ? `#${number} ${driver.name_acronym}` : driver.name_acronym;
@@ -1120,10 +1120,10 @@ function renderStintsChart() {
       const driverStints = state.stints
         .filter(s => s.driver_number === driver.driver_number)
         .sort((a, b) => a.stint_number - b.stint_number);
-        
+
       driverStints.forEach((stint, idx) => {
         if ((stint.compound || 'UNKNOWN').toUpperCase() !== comp) return;
-        
+
         const start = stint.lap_start || 1;
         let end;
         if (idx < driverStints.length - 1) {
@@ -1139,14 +1139,14 @@ function renderStintsChart() {
             end = maxDriverLapObj;
           }
         }
-        
+
         dataPoints.push({
           x: [start, end],
           y: label
         });
       });
     });
-    
+
     return {
       label: comp.charAt(0) + comp.slice(1).toLowerCase(),
       data: dataPoints,
@@ -1156,14 +1156,14 @@ function renderStintsChart() {
       borderSkipped: false
     };
   });
-  
+
   // Filter out datasets that don't have any stints recorded to keep legend clean
   const activeDatasets = formattedDatasets.filter(ds => ds.data.length > 0);
-  
+
   if (state.charts.stints) {
     state.charts.stints.destroy();
   }
-  
+
   state.charts.stints = new Chart(ctx, {
     type: 'bar',
     data: {
@@ -1188,10 +1188,10 @@ function renderStintsChart() {
           titleFont: { family: 'Outfit', weight: 'bold' },
           bodyFont: { family: 'Inter' },
           callbacks: {
-            title: function(context) {
+            title: function (context) {
               return `Driver: ${context[0].label}`;
             },
-            label: function(context) {
+            label: function (context) {
               const bounds = context.raw.x;
               const compound = context.dataset.label;
               const lapsNum = bounds[1] - bounds[0] + 1;
@@ -1237,7 +1237,7 @@ function switchTab(targetId) {
   activeTabId = targetId;
   const tabBtns = document.querySelectorAll('.nav-tab');
   const panels = document.querySelectorAll('.tab-panel');
-  
+
   tabBtns.forEach(btn => {
     if (btn.getAttribute('data-tab') === targetId) {
       btn.classList.add('active');
@@ -1245,7 +1245,7 @@ function switchTab(targetId) {
       btn.classList.remove('active');
     }
   });
-  
+
   panels.forEach(panel => {
     if (panel.id === targetId) {
       panel.classList.remove('hidden');
@@ -1253,7 +1253,7 @@ function switchTab(targetId) {
       panel.classList.add('hidden');
     }
   });
-  
+
   renderActiveTabContent();
 }
 
@@ -1305,7 +1305,7 @@ async function renderSessionStandings() {
     // True Laps count
     const allDLaps = state.laps.filter(l => l.driver_number === d.driver_number);
     const lapsCount = allDLaps.length > 0 ? Math.max(...allDLaps.map(l => l.lap_number || 0)) : 0;
-    
+
     // Best Lap
     const validLaps = allDLaps.filter(l => l.lap_duration && l.lap_duration > 30);
     let bestLap = null;
@@ -1997,10 +1997,10 @@ function initLapAnalyticsUI() {
       if (card) {
         card.classList.toggle('fullscreen-track');
         const isFull = card.classList.contains('fullscreen-track');
-        btn.innerHTML = isFull 
-          ? '<i class="fa-solid fa-compress"></i> Exit Fullscreen' 
+        btn.innerHTML = isFull
+          ? '<i class="fa-solid fa-compress"></i> Exit Fullscreen'
           : '<i class="fa-solid fa-expand"></i> Fullscreen';
-        
+
         // Redraw canvas locally to adapt to the new size without network requests
         if (lapAnimation.pointsA.length > 0) {
           setTimeout(() => {
@@ -2098,7 +2098,7 @@ function initLapAnalyticsUI() {
         trackPanY += dy;
         panStartX = e.clientX;
         panStartY = e.clientY;
-        
+
         if (lapAnimation.pointsA.length > 0) {
           drawTrackOverlayCanvas(
             lapAnimation.canvas,
@@ -2465,10 +2465,10 @@ async function renderLapAnalyticsTrackOverlay(statsA, statsB, driverAObj, detail
     const ticksContainer = document.getElementById('track-sector-ticks');
     if (ticksContainer && statsA.valid && lapAnimation.maxTime > 0) {
       ticksContainer.innerHTML = '';
-      
+
       const s1Ratio = statsA.s1 / lapAnimation.maxTime;
       const s2Ratio = (statsA.s1 + statsA.s2) / lapAnimation.maxTime;
-      
+
       // S1 tick
       const tickS1 = document.createElement('span');
       tickS1.style.position = 'absolute';
@@ -2476,7 +2476,7 @@ async function renderLapAnalyticsTrackOverlay(statsA, statsB, driverAObj, detail
       tickS1.style.transform = 'translateX(-50%)';
       tickS1.innerHTML = `<span style="opacity:0.35;">|</span><br>S1 (${statsA.s1.toFixed(1)}s)`;
       ticksContainer.appendChild(tickS1);
-      
+
       // S2 tick
       const tickS2 = document.createElement('span');
       tickS2.style.position = 'absolute';
@@ -2484,7 +2484,7 @@ async function renderLapAnalyticsTrackOverlay(statsA, statsB, driverAObj, detail
       tickS2.style.transform = 'translateX(-50%)';
       tickS2.innerHTML = `<span style="opacity:0.35;">|</span><br>S2 (${(statsA.s1 + statsA.s2).toFixed(1)}s)`;
       ticksContainer.appendChild(tickS2);
-      
+
       // Finish tick
       const tickFinish = document.createElement('span');
       tickFinish.style.position = 'absolute';
@@ -2887,7 +2887,7 @@ function toggleLapAnimation() {
     const timerText = document.getElementById('track-anim-time');
 
     const speedup = 5;
-    const intervalMs = 30; 
+    const intervalMs = 30;
     const dt = (intervalMs / 1000) * speedup;
 
     lapAnimation.timerId = setInterval(() => {
@@ -2982,13 +2982,13 @@ function offsetPixelPoints(pts, offsetVal) {
       dx = pts[1].cx - pts[0].cx;
       dy = pts[1].cy - pts[0].cy;
     } else if (i === pts.length - 1) {
-      dx = pts[i].cx - pts[i-1].cx;
-      dy = pts[i].cy - pts[i-1].cy;
+      dx = pts[i].cx - pts[i - 1].cx;
+      dy = pts[i].cy - pts[i - 1].cy;
     } else {
-      dx = pts[i+1].cx - pts[i-1].cx;
-      dy = pts[i+1].cy - pts[i-1].cy;
+      dx = pts[i + 1].cx - pts[i - 1].cx;
+      dy = pts[i + 1].cy - pts[i - 1].cy;
     }
-    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
     const ux = dx / len;
     const uy = dy / len;
     result.push({

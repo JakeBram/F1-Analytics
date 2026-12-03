@@ -2,35 +2,47 @@
 
 :root {
   /* Google Material Dark Colors */
-  --bg-primary: #0a0c10;     /* Dark Carbon Slate */
-  --bg-secondary: #10131b;   /* Slightly lighter dark */
-  --bg-card: #161a23;        /* Premium Card dark grey */
-  --bg-card-hover: #1c212d;  /* Card hover state */
-  --bg-input: #0e1017;       /* Dark input field background */
-  
+  --bg-primary: #0a0c10;
+  /* Dark Carbon Slate */
+  --bg-secondary: #10131b;
+  /* Slightly lighter dark */
+  --bg-card: #161a23;
+  /* Premium Card dark grey */
+  --bg-card-hover: #1c212d;
+  /* Card hover state */
+  --bg-input: #0e1017;
+  /* Dark input field background */
+
   --border-color: rgba(255, 255, 255, 0.08);
   --border-hover: rgba(255, 255, 255, 0.16);
-  --border-focus: #e10600;   /* F1 Racing Red */
-  
+  --border-focus: #e10600;
+  /* F1 Racing Red */
+
   /* Accent Colors */
-  --color-primary: #e10600;  /* Official F1 Racing Red */
+  --color-primary: #e10600;
+  /* Official F1 Racing Red */
   --color-primary-glow: rgba(225, 6, 0, 0.25);
   --color-text-main: #f3f4f6;
   --color-text-muted: #9ca3af;
   --color-text-dark: #6b7280;
-  
+
   /* Tire Compounds Color Tokens */
-  --compound-soft: #ff1801;  /* F1 Soft Red */
-  --compound-medium: #ffd300;/* F1 Medium Yellow */
-  --compound-hard: #f0f0f0;  /* F1 Hard White */
-  --compound-inter: #39c239; /* F1 Intermediate Green */
-  --compound-wet: #0082f6;   /* F1 Wet Blue */
+  --compound-soft: #ff1801;
+  /* F1 Soft Red */
+  --compound-medium: #ffd300;
+  /* F1 Medium Yellow */
+  --compound-hard: #f0f0f0;
+  /* F1 Hard White */
+  --compound-inter: #39c239;
+  /* F1 Intermediate Green */
+  --compound-wet: #0082f6;
+  /* F1 Wet Blue */
   --compound-unknown: #767d8a;
-  
+
   /* Fonts */
   --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  
+
   /* Utilities */
   --radius-lg: 16px;
   --radius-md: 12px;
@@ -50,7 +62,7 @@
 
 body {
   background-color: var(--bg-primary);
-  background-image: 
+  background-image:
     radial-gradient(at 0% 0%, rgba(225, 6, 0, 0.04) 0px, transparent 50%),
     radial-gradient(at 100% 0%, rgba(59, 130, 246, 0.02) 0px, transparent 50%);
   color: var(--color-text-main);
@@ -66,13 +78,16 @@ body {
   width: 6px;
   height: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--bg-primary);
 }
+
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.12);
   border-radius: var(--radius-pill);
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.25);
 }
@@ -443,15 +458,20 @@ select:disabled {
 /* Skeleton loader for driver */
 .skeleton-driver {
   height: 48px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.01) 25%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.01) 75%);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.01) 25%, rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.01) 75%);
   background-size: 200% 100%;
   animation: loading-pulse 1.5s infinite;
   border-radius: var(--radius-sm);
 }
 
 @keyframes loading-pulse {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* Main Dashboard Panel */
@@ -460,7 +480,8 @@ select:disabled {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  min-width: 0; /* Prevents overflow in flexbox */
+  min-width: 0;
+  /* Prevents overflow in flexbox */
 }
 
 /* Key Metrics Grid */
@@ -499,10 +520,29 @@ select:disabled {
 }
 
 /* Vibrant metric accent colors */
-.metric-icon.purple { background-color: rgba(168, 85, 247, 0.12); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.2); }
-.metric-icon.red { background-color: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
-.metric-icon.yellow { background-color: rgba(234, 179, 8, 0.12); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.2); }
-.metric-icon.blue { background-color: rgba(59, 130, 246, 0.12); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.2); }
+.metric-icon.purple {
+  background-color: rgba(168, 85, 247, 0.12);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.2);
+}
+
+.metric-icon.red {
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.metric-icon.yellow {
+  background-color: rgba(234, 179, 8, 0.12);
+  color: #facc15;
+  border: 1px solid rgba(234, 179, 8, 0.2);
+}
+
+.metric-icon.blue {
+  background-color: rgba(59, 130, 246, 0.12);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
 
 .metric-info {
   display: flex;
@@ -619,7 +659,8 @@ select:disabled {
 .chart-wrapper {
   position: relative;
   width: 100%;
-  height: 380px; /* Locked height for neat layout */
+  height: 380px;
+  /* Locked height for neat layout */
 }
 
 /* Stint Legend Specific */
@@ -646,11 +687,25 @@ select:disabled {
   border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
-.color-box.soft { background-color: var(--compound-soft); }
-.color-box.medium { background-color: var(--compound-medium); }
-.color-box.hard { background-color: var(--compound-hard); }
-.color-box.inter { background-color: var(--compound-inter); }
-.color-box.wet { background-color: var(--compound-wet); }
+.color-box.soft {
+  background-color: var(--compound-soft);
+}
+
+.color-box.medium {
+  background-color: var(--compound-medium);
+}
+
+.color-box.hard {
+  background-color: var(--compound-hard);
+}
+
+.color-box.inter {
+  background-color: var(--compound-inter);
+}
+
+.color-box.wet {
+  background-color: var(--compound-wet);
+}
 
 /* Empty state styling */
 .empty-state {
@@ -705,7 +760,9 @@ select:disabled {
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .hidden {
@@ -1185,7 +1242,7 @@ select:disabled {
   gap: 24px;
 }
 
-.lap-analytics-split-layout > * {
+.lap-analytics-split-layout>* {
   min-width: 0;
 }
 
@@ -1289,4 +1346,3 @@ select:disabled {
   margin: 0 !important;
   background: rgba(0, 0, 0, 0.4) !important;
 }
-
