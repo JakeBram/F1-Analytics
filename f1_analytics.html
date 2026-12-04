@@ -1,0 +1,5120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>F1 Analytics Dashboard | Lap Times & Tire Strategy</title>
+  
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="An interactive, high-fidelity Formula 1 analytics dashboard displaying real-time and historical lap times, tire degradation, and stint strategies using the OpenF1 API.">
+  <meta name="keywords" content="F1, Formula 1, Telemetry, Lap Times, Tire Life, OpenF1, Analytics, Dashboard">
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- App Stylesheet -->
+  <style>
+/* CSS Design System for F1 Analytics Dashboard */
+
+:root {
+  --accent-red: #e10600;
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  /* Google Material Dark Colors */
+  --bg-primary: #0a0c10;     /* Dark Carbon Slate */
+  --bg-secondary: #10131b;   /* Slightly lighter dark */
+  --bg-card: #161a23;        /* Premium Card dark grey */
+  --bg-card-hover: #1c212d;  /* Card hover state */
+  --bg-input: #0e1017;       /* Dark input field background */
+  
+  --border-color: rgba(255, 255, 255, 0.08);
+  --border-hover: rgba(255, 255, 255, 0.16);
+  --border-focus: #e10600;   /* F1 Racing Red */
+  
+  /* Accent Colors */
+  --color-primary: #e10600;  /* Official F1 Racing Red */
+  --color-primary-glow: rgba(225, 6, 0, 0.25);
+  --color-text-main: #f3f4f6;
+  --color-text-muted: #9ca3af;
+  --color-text-dark: #6b7280;
+  
+  /* Tire Compounds Color Tokens */
+  --compound-soft: #ff1801;  /* F1 Soft Red */
+  --compound-medium: #ffd300;/* F1 Medium Yellow */
+  --compound-hard: #f0f0f0;  /* F1 Hard White */
+  --compound-inter: #39c239; /* F1 Intermediate Green */
+  --compound-wet: #0082f6;   /* F1 Wet Blue */
+  --compound-unknown: #767d8a;
+  
+  /* Fonts */
+  --font-display: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  
+  /* Utilities */
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 9999px;
+  --transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  --shadow-main: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 16px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Global Reset */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-primary);
+  background-image: 
+    radial-gradient(at 0% 0%, rgba(225, 6, 0, 0.04) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(59, 130, 246, 0.02) 0px, transparent 50%);
+  color: var(--color-text-main);
+  font-family: var(--font-sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-pill);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* App Container */
+.app-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  padding: 20px 24px;
+  gap: 20px;
+  max-width: 1800px;
+  margin: 0 auto;
+}
+
+/* Header Styling */
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 16px 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-main);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: relative;
+}
+
+.logo-accent {
+  position: absolute;
+  left: -24px;
+  width: 4px;
+  height: 28px;
+  background-color: var(--color-primary);
+  border-radius: 0 4px 4px 0;
+  box-shadow: 0 0 12px var(--color-primary);
+}
+
+.brand-icon {
+  font-size: 1.8rem;
+  color: var(--color-primary);
+}
+
+.brand h1 {
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.brand h1 .highlight {
+  color: var(--color-primary);
+}
+
+/* Selectors block */
+.selectors {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.select-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.select-wrapper label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.select-wrapper label i {
+  color: var(--color-primary);
+}
+
+select {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-main);
+  padding: 10px 36px 10px 14px;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%239ca3af'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px;
+  min-width: 150px;
+  transition: var(--transition);
+}
+
+select:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background-color: var(--bg-secondary);
+}
+
+select:focus:not(:disabled) {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(225, 6, 0, 0.15);
+}
+
+select:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Navigation Tabs Bar - Google Style */
+.app-nav-tabs {
+  display: flex;
+  gap: 24px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border-color);
+  overflow-x: auto;
+}
+
+.nav-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 14px 4px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: var(--transition);
+  white-space: nowrap;
+}
+
+.nav-tab:hover {
+  color: var(--color-text-main);
+}
+
+.nav-tab.active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+/* Dashboard Layout */
+.dashboard-layout {
+  display: flex;
+  gap: 24px;
+  flex: 1;
+  align-items: stretch;
+}
+
+
+/* Sidebar Card - Google Flat Material Style */
+.sidebar-card {
+  width: 310px;
+  flex-shrink: 0;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-main);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  height: calc(100vh - 170px);
+  position: sticky;
+  top: 24px;
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sidebar-header h2 {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-header h2 i {
+  color: var(--color-primary);
+}
+
+.sidebar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  color: var(--color-text-dark);
+}
+
+.btn-text {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-text:hover {
+  color: var(--color-primary);
+}
+
+.divider {
+  user-select: none;
+  color: var(--border-color);
+}
+
+/* Search bar styling */
+.search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 14px;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}
+
+#driver-search {
+  width: 100%;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-main);
+  padding: 10px 14px 10px 38px;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  outline: none;
+  transition: var(--transition);
+}
+
+#driver-search:focus {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(225, 6, 0, 0.15);
+}
+
+/* Driver List Container */
+.driver-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  flex: 1;
+  padding-right: 4px;
+}
+
+/* Driver Row Item */
+.driver-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.01);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  user-select: none;
+  transition: var(--transition);
+}
+
+.driver-item:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.driver-item.active {
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 3px solid var(--team-color, var(--color-primary));
+}
+
+.driver-checkbox {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid var(--border-color);
+  border-radius: 4px;
+  outline: none;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-input);
+  transition: var(--transition);
+}
+
+.driver-checkbox:checked {
+  background-color: var(--team-color, var(--color-primary));
+  border-color: var(--team-color, var(--color-primary));
+}
+
+.driver-checkbox:checked::after {
+  content: "\f00c";
+  font-family: "Font Awesome 6 Free";
+  font-weight: 900;
+  font-size: 9px;
+  color: #fff;
+}
+
+.driver-badge {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: var(--team-color, #333);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.72rem;
+  color: #000;
+  font-family: var(--font-display);
+}
+
+.driver-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.driver-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.driver-team {
+  font-size: 0.7rem;
+  color: var(--color-text-muted);
+}
+
+.driver-num {
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+
+.driver-team-logo {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px;
+}
+
+.driver-team-logo svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.driver-team-with-icon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.driver-team-logo.driver-team-logo-sm {
+  width: 16px;
+  height: 16px;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.team-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.driver-team-logo.table-team-logo {
+  width: 24px;
+  height: 24px;
+  padding: 3px;
+}
+
+/* Skeleton loader for driver */
+.skeleton-driver {
+  height: 48px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.01) 25%, rgba(255,255,255,0.03) 50%, rgba(255,255,255,0.01) 75%);
+  background-size: 200% 100%;
+  animation: loading-pulse 1.5s infinite;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes loading-pulse {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Main Dashboard Panel */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0; /* Prevents overflow in flexbox */
+}
+
+/* Key Metrics Grid */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.metric-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  box-shadow: var(--shadow-md);
+  transition: var(--transition);
+}
+
+.metric-card:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-hover);
+  transform: translateY(-2px);
+}
+
+.metric-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.3rem;
+}
+
+/* Vibrant metric accent colors */
+.metric-icon.purple { background-color: rgba(168, 85, 247, 0.12); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.2); }
+.metric-icon.red { background-color: rgba(239, 68, 68, 0.12); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+.metric-icon.yellow { background-color: rgba(234, 179, 8, 0.12); color: #facc15; border: 1px solid rgba(234, 179, 8, 0.2); }
+.metric-icon.blue { background-color: rgba(59, 130, 246, 0.12); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.2); }
+
+.metric-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.metric-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--color-text-muted);
+}
+
+.metric-value {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+  margin: 2px 0;
+}
+
+.metric-sub {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+}
+
+/* Charts Grid */
+.charts-container {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+.chart-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  box-shadow: var(--shadow-main);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.chart-title-group h3 {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-text-main);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chart-title-group h3 i {
+  color: var(--color-primary);
+}
+
+.chart-subtitle {
+  font-size: 0.78rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
+.chart-controls {
+  display: flex;
+  gap: 8px;
+}
+
+/* Clean Google Outlined Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: var(--transition);
+  outline: none;
+}
+
+.btn-outline {
+  background-color: transparent;
+  border: 1.5px solid var(--border-color);
+  color: var(--color-text-main);
+}
+
+.btn-outline:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.btn-outline.btn-active {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+  background-color: rgba(225, 6, 0, 0.08);
+}
+
+/* Chart Canvas Wrapper */
+.chart-wrapper {
+  position: relative;
+  width: 100%;
+  height: 380px; /* Locked height for neat layout */
+}
+
+/* Stint Legend Specific */
+.stint-legend {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.color-box {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  display: inline-block;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.color-box.soft { background-color: var(--compound-soft); }
+.color-box.medium { background-color: var(--compound-medium); }
+.color-box.hard { background-color: var(--compound-hard); }
+.color-box.inter { background-color: var(--compound-inter); }
+.color-box.wet { background-color: var(--compound-wet); }
+
+/* Empty state styling */
+.empty-state {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(10, 12, 16, 0.5);
+  backdrop-filter: blur(4px);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  gap: 12px;
+  text-align: center;
+  border: 1.5px dashed var(--border-color);
+}
+
+.empty-icon {
+  font-size: 2.5rem;
+  color: var(--color-text-dark);
+}
+
+.empty-state p {
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+/* Status Indicator */
+.status-indicator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.status-text {
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Tab Panels */
+.tab-panel.hidden {
+  display: none !important;
+}
+
+/* =========================================
+   STANDINGS & RESULTS DATA TABLES
+========================================= */
+.standings-card {
+  width: 100%;
+}
+
+.table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table th {
+  text-align: left;
+  padding: 14px 16px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--color-text-muted);
+  border-bottom: 2px solid var(--border-color);
+}
+
+.data-table tbody tr {
+  background-color: transparent;
+  transition: var(--transition);
+}
+
+.data-table tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.data-table td {
+  padding: 14px 16px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--color-text-main);
+  border-bottom: 1px solid var(--border-color);
+}
+
+/* Position Badges - Ranks */
+.pos-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 0.82rem;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-main);
+}
+
+.pos-badge.gold {
+  background: linear-gradient(135deg, #ffd700, #d4af37);
+  color: #000;
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.2);
+}
+
+.pos-badge.silver {
+  background: linear-gradient(135deg, #e0e0e0, #a0a0a0);
+  color: #000;
+}
+
+.pos-badge.bronze {
+  background: linear-gradient(135deg, #cd7f32, #965a25);
+  color: #fff;
+}
+
+/* Driver Cell with Team Color Indicator */
+.driver-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.team-indicator {
+  width: 4px;
+  height: 24px;
+  border-radius: 2px;
+  background-color: var(--team-color, #777);
+}
+
+.driver-name-cell {
+  font-weight: 700;
+}
+
+.driver-num-cell {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+/* Interval & Points Badges */
+.gap-pill {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text-main);
+}
+
+.points-pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: rgba(225, 6, 0, 0.15);
+  color: #ff4d4d;
+  border: 1px solid rgba(225, 6, 0, 0.25);
+}
+
+/* Tab Panel spacing and layout */
+.tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* Collapsible Filter Sidebar (Mobile & Tablet) */
+.mobile-only {
+  display: none !important;
+}
+
+@media (max-width: 1024px) {
+  .mobile-only {
+    display: inline-block !important;
+  }
+
+  .dashboard-layout {
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .sidebar-card {
+    width: 100% !important;
+    height: auto !important;
+    position: relative !important;
+    top: 0 !important;
+    max-height: none !important;
+    padding: 16px 20px !important;
+    transition: var(--transition);
+  }
+
+  /* Non-scrollable list expanding to fit on mobile */
+  .sidebar-card .driver-list {
+    overflow-y: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  /* Collapsed sidebar states */
+  .sidebar-card.collapsed {
+    gap: 0 !important;
+  }
+
+  .sidebar-card.collapsed .search-wrapper,
+  .sidebar-card.collapsed .driver-list {
+    display: none !important;
+  }
+
+  /* Rotate toggle button icon when collapsed */
+  .sidebar-card.collapsed #sidebar-toggle-btn i {
+    transform: rotate(180deg);
+  }
+}
+
+/* ==========================================
+   LAP ANALYTICS TAB STYLES
+   ========================================== */
+.lap-analytics-controls-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  position: relative;
+  overflow: hidden;
+}
+
+.lap-analytics-controls-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #e10600, #3671c6, #ff8000, #27f4d2);
+}
+
+.lap-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .lap-compare-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+.lap-compare-driver-box {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.lap-compare-driver-box:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.lap-driver-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lap-driver-tag {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.lap-select-driver {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  outline: none;
+}
+
+.lap-select-driver:focus {
+  border-color: var(--accent-red);
+}
+
+.lap-filters-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.lap-filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lap-filter-item label {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lap-select-filter {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.lap-summary-preview {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 12px 16px;
+}
+
+.lap-time-value {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.45rem;
+  color: var(--text-primary);
+}
+
+.lap-meta-info {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.lap-compare-vs-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.vs-circle {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2b3245, #151a24);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+}
+
+.vs-delta-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 6px 12px;
+  min-width: 90px;
+}
+
+.delta-label {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  letter-spacing: 0.08em;
+}
+
+.delta-value {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #fff;
+}
+
+/* Sector Cards Grid */
+.lap-sector-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+@media (max-width: 1100px) {
+  .lap-sector-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .lap-sector-cards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lap-sector-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+
+.lap-total-card {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(145deg, var(--bg-card), rgba(255, 255, 255, 0.03));
+}
+
+.sector-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.sector-icon {
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.sector-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sector-driver-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.95rem;
+}
+
+.sec-driver-name {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.sec-driver-time {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sector-delta-pill {
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.sector-delta-pill.faster-a {
+  background: rgba(39, 244, 210, 0.15);
+  color: #27f4d2;
+}
+
+.sector-delta-pill.faster-b {
+  background: rgba(255, 128, 0, 0.18);
+  color: #ff8000;
+}
+
+.lap-analytics-split-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+.lap-analytics-split-layout > * {
+  min-width: 0;
+}
+
+.chart-card {
+  min-width: 0;
+}
+
+@media (max-width: 1000px) {
+  .lap-analytics-split-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.track-legend {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  background: #888;
+}
+
+.track-loading {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(10, 12, 16, 0.85);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 10;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.track-canvas-wrapper {
+  height: 480px;
+}
+
+/* Fullscreen Track Overlay */
+.chart-card.fullscreen-track {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  z-index: 99999 !important;
+  background: var(--bg-primary) !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  padding: 16px 24px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  box-shadow: none !important;
+  gap: 12px !important;
+}
+
+.chart-card.fullscreen-track .chart-header {
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px !important;
+  margin-bottom: 0 !important;
+  width: 100% !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+}
+
+.chart-card.fullscreen-track .track-animation-controls {
+  margin-top: 0 !important;
+  background: rgba(0, 0, 0, 0.15) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 8px !important;
+  padding: 8px 16px !important;
+  width: 100% !important;
+}
+
+.chart-card.fullscreen-track .track-canvas-wrapper {
+  flex: 1 !important;
+  width: 100% !important;
+  height: auto !important;
+  max-height: none !important;
+  border-radius: 12px !important;
+  margin: 0 !important;
+  background: rgba(0, 0, 0, 0.4) !important;
+}
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="logo-accent"></div>
+        <i class="fa-solid fa-gauge-high brand-icon"></i>
+        <h1>F1 <span class="highlight">Analytics</span></h1>
+      </div>
+      
+      <!-- Session Pickers -->
+      <div class="selectors">
+        <div class="select-wrapper">
+          <label for="year-select"><i class="fa-regular fa-calendar"></i> Year</label>
+          <select id="year-select">
+            <option value="2026" selected>2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+          </select>
+        </div>
+        
+        <div class="select-wrapper">
+          <label for="meeting-select"><i class="fa-solid fa-flag-checkered"></i> Grand Prix</label>
+          <select id="meeting-select" disabled>
+            <option value="">Loading events...</option>
+          </select>
+        </div>
+        
+        <div class="select-wrapper">
+          <label for="session-select"><i class="fa-solid fa-stopwatch"></i> Session</label>
+          <select id="session-select" disabled>
+            <option value="">Loading sessions...</option>
+          </select>
+        </div>
+        
+      </div>
+      
+      <!-- Live Status / Loading Status -->
+      <div class="status-indicator">
+        <div id="loading-spinner" class="spinner hidden"></div>
+        <div id="status-text" class="status-text">Ready</div>
+      </div>
+    </header>
+    
+    <!-- Main Navigation Tabs -->
+    <nav class="app-nav-tabs">
+      <button class="nav-tab active" data-tab="panel-analytics">
+        <i class="fa-solid fa-chart-line"></i> Session Analytics & Results
+      </button>
+      <button class="nav-tab" data-tab="panel-lap-analytics">
+        <i class="fa-solid fa-stopwatch-20"></i> Lap Analytics
+      </button>
+      <button class="nav-tab" data-tab="panel-drivers-champ">
+        <i class="fa-solid fa-trophy"></i> Drivers Championship
+      </button>
+      <button class="nav-tab" data-tab="panel-constructors-champ">
+        <i class="fa-solid fa-shield-halved"></i> Constructors Championship
+      </button>
+    </nav>
+    
+    <div class="dashboard-layout">
+      <!-- Sidebar: Driver List / Selection -->
+      <aside class="sidebar-card">
+        <div class="sidebar-header">
+          <h2 id="sidebar-title"><i class="fa-solid fa-users"></i> Drivers</h2>
+          <div class="sidebar-actions">
+            <button id="select-all-btn" class="btn-text">All</button>
+            <span class="divider">|</span>
+            <button id="clear-all-btn" class="btn-text">None</button>
+            <span class="divider mobile-only">|</span>
+            <button id="sidebar-toggle-btn" class="btn-text mobile-only" aria-label="Toggle filters">
+              <i class="fa-solid fa-chevron-up"></i>
+            </button>
+          </div>
+        </div>
+        
+        <!-- Search bar for drivers -->
+        <div class="search-wrapper">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="driver-search" placeholder="Search driver or team...">
+        </div>
+        
+        <div id="driver-list" class="driver-list">
+          <!-- Loading skeleton -->
+          <div class="skeleton-driver"></div>
+          <div class="skeleton-driver"></div>
+          <div class="skeleton-driver"></div>
+        </div>
+      </aside>
+      
+      <!-- Main Content Panel -->
+      <main class="main-content">
+        <!-- TAB 1: Session Analytics -->
+        <div id="panel-analytics" class="tab-panel active">
+          <!-- Row 1: Key Metrics Grid -->
+          <section class="metrics-grid">
+          
+          <div class="metric-card" id="metric-fastest-lap">
+            <div class="metric-icon purple"><i class="fa-solid fa-bolt"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Fastest Lap</span>
+              <span class="metric-value" id="val-fastest-lap">--:--.---</span>
+              <span class="metric-sub" id="sub-fastest-lap">Driver: --</span>
+            </div>
+          </div>
+          
+          <div class="metric-card" id="metric-top-speed">
+            <div class="metric-icon red"><i class="fa-solid fa-gauge"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Avg Lap Time</span>
+              <span class="metric-value" id="val-avg-lap">--:--.---</span>
+              <span class="metric-sub" id="sub-avg-lap">Session average</span>
+            </div>
+          </div>
+          
+          <div class="metric-card" id="metric-total-stints">
+            <div class="metric-icon yellow"><i class="fa-solid fa-circle-dot"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Unique Stints</span>
+              <span class="metric-value" id="val-total-stints">0</span>
+              <span class="metric-sub" id="sub-total-stints">Tire compounds tracked</span>
+            </div>
+          </div>
+          
+          <div class="metric-card" id="metric-pit-stops">
+            <div class="metric-icon blue"><i class="fa-solid fa-wrench"></i></div>
+            <div class="metric-info">
+              <span class="metric-label">Pit Stops Recorded</span>
+              <span class="metric-value" id="val-total-pits">0</span>
+              <span class="metric-sub" id="sub-total-pits">Session events</span>
+            </div>
+          </div>
+          
+        </section>
+        
+        <!-- Row 2: Charts Panel -->
+        <section class="charts-container">
+          
+          <!-- Pace Analysis Chart Card -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3><i class="fa-solid fa-chart-line"></i> Lap Pace Analysis</h3>
+                <p class="chart-subtitle">Chronological lap times in seconds. Outliers (e.g. pit stops) are visible as spikes.</p>
+              </div>
+              <div class="chart-controls">
+                <button id="toggle-outliers-btn" class="btn btn-outline btn-active">
+                  <i class="fa-solid fa-filter"></i> Cap Outliers
+                </button>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="paceChart"></canvas>
+              <div id="pace-empty-state" class="empty-state hidden">
+                <i class="fa-solid fa-chart-line empty-icon"></i>
+                <p>Select one or more drivers to visualize lap times</p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- Tire Strategy Chart Card -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3><i class="fa-solid fa-network-wired"></i> Tire Stints & Strategy</h3>
+                <p class="chart-subtitle">Laps completed on each tire compound during the session.</p>
+              </div>
+              <div class="stint-legend">
+                <span class="legend-item"><span class="color-box soft"></span> Soft</span>
+                <span class="legend-item"><span class="color-box medium"></span> Medium</span>
+                <span class="legend-item"><span class="color-box hard"></span> Hard</span>
+                <span class="legend-item"><span class="color-box inter"></span> Intermediate</span>
+                <span class="legend-item"><span class="color-box wet"></span> Wet</span>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="stintsChart"></canvas>
+              <div id="stints-empty-state" class="empty-state hidden">
+                <i class="fa-solid fa-circle-notch empty-icon"></i>
+                <p>Select drivers to display their stint strategy</p>
+              </div>
+            </div>
+          </div>
+          
+          </section>
+
+          <!-- Session Classification & Results Table (now on Session Analytics tab) -->
+          <div class="chart-card standings-card" style="margin-top: 24px;">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3 id="standings-title"><i class="fa-solid fa-flag-checkered"></i> Session Classification & Results</h3>
+                <p id="standings-subtitle" class="chart-subtitle">Live timings, intervals, and leaderboard for the selected session</p>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Pos</th>
+                    <th>Driver</th>
+                    <th>Team</th>
+                    <th>Laps</th>
+                    <th>Best Lap</th>
+                    <th>Gap to Leader</th>
+                    <th>Points</th>
+                  </tr>
+                </thead>
+                <tbody id="session-standings-body">
+                  <tr><td colspan="7" class="loading-cell">Loading standings data...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Lap Analytics -->
+        <div id="panel-lap-analytics" class="tab-panel hidden">
+          <!-- Head-to-Head Comparison Control Bar -->
+          <div class="lap-analytics-controls-card">
+            <div class="lap-compare-grid">
+              
+              <!-- Driver A Selection & Filters -->
+              <div class="lap-compare-driver-box" id="lap-card-a">
+                <div class="lap-driver-header">
+                  <span class="lap-driver-tag" id="lap-badge-a">DRIVER A</span>
+                  <select id="lap-driver-a" class="lap-select-driver">
+                    <option value="">Select Driver A...</option>
+                  </select>
+                </div>
+                <div class="lap-filters-row">
+                  <div class="lap-filter-item">
+                    <label>Metric</label>
+                    <select id="lap-mode-a" class="lap-select-filter">
+                      <option value="FASTEST">Fastest Lap</option>
+                      <option value="AVERAGE">Average Lap</option>
+                    </select>
+                  </div>
+                  <div class="lap-filter-item">
+                    <label>Tire Compound</label>
+                    <select id="lap-tire-a" class="lap-select-filter">
+                      <option value="ALL">All Tires</option>
+                      <option value="SOFT">Soft</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HARD">Hard</option>
+                      <option value="INTERMEDIATE">Intermediate</option>
+                      <option value="WET">Wet</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="lap-summary-preview" id="lap-summary-a">
+                  <span class="lap-time-value">--:--.---</span>
+                  <span class="lap-meta-info">Select driver & tire</span>
+                </div>
+              </div>
+
+              <!-- VS Badge Center -->
+              <div class="lap-compare-vs-box">
+                <div class="vs-circle">VS</div>
+                <div class="vs-delta-display" id="lap-overall-delta">
+                  <span class="delta-label">GAP</span>
+                  <span class="delta-value">--.---s</span>
+                </div>
+              </div>
+
+              <!-- Driver B Selection & Filters -->
+              <div class="lap-compare-driver-box" id="lap-card-b">
+                <div class="lap-driver-header">
+                  <span class="lap-driver-tag" id="lap-badge-b">DRIVER B</span>
+                  <select id="lap-driver-b" class="lap-select-driver">
+                    <option value="">Select Driver B...</option>
+                  </select>
+                </div>
+                <div class="lap-filters-row">
+                  <div class="lap-filter-item">
+                    <label>Metric</label>
+                    <select id="lap-mode-b" class="lap-select-filter">
+                      <option value="AVERAGE">Average Lap</option>
+                      <option value="FASTEST">Fastest Lap</option>
+                    </select>
+                  </div>
+                  <div class="lap-filter-item">
+                    <label>Tire Compound</label>
+                    <select id="lap-tire-b" class="lap-select-filter">
+                      <option value="ALL">All Tires</option>
+                      <option value="SOFT">Soft</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HARD">Hard</option>
+                      <option value="INTERMEDIATE">Intermediate</option>
+                      <option value="WET">Wet</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="lap-summary-preview" id="lap-summary-b">
+                  <span class="lap-time-value">--:--.---</span>
+                  <span class="lap-meta-info">Select driver & tire</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Sector Breakdown Cards Grid -->
+          <div class="lap-sector-cards-grid">
+            <!-- Sector 1 -->
+            <div class="lap-sector-card">
+              <div class="sector-card-header">
+                <span>SECTOR 1</span>
+                <i class="fa-solid fa-flag sector-icon"></i>
+              </div>
+              <div class="sector-card-body">
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="sec1-name-a">Driver A</span>
+                  <span class="sec-driver-time" id="sec1-time-a">--.---s</span>
+                </div>
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="sec1-name-b">Driver B</span>
+                  <span class="sec-driver-time" id="sec1-time-b">--.---s</span>
+                </div>
+                <div class="sector-delta-pill" id="sec1-delta-pill">
+                  Delta: --
+                </div>
+              </div>
+            </div>
+
+            <!-- Sector 2 -->
+            <div class="lap-sector-card">
+              <div class="sector-card-header">
+                <span>SECTOR 2</span>
+                <i class="fa-solid fa-flag sector-icon"></i>
+              </div>
+              <div class="sector-card-body">
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="sec2-name-a">Driver A</span>
+                  <span class="sec-driver-time" id="sec2-time-a">--.---s</span>
+                </div>
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="sec2-name-b">Driver B</span>
+                  <span class="sec-driver-time" id="sec2-time-b">--.---s</span>
+                </div>
+                <div class="sector-delta-pill" id="sec2-delta-pill">
+                  Delta: --
+                </div>
+              </div>
+            </div>
+
+            <!-- Sector 3 -->
+            <div class="lap-sector-card">
+              <div class="sector-card-header">
+                <span>SECTOR 3</span>
+                <i class="fa-solid fa-flag sector-icon"></i>
+              </div>
+              <div class="sector-card-body">
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="sec3-name-a">Driver A</span>
+                  <span class="sec-driver-time" id="sec3-time-a">--.---s</span>
+                </div>
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="sec3-name-b">Driver B</span>
+                  <span class="sec-driver-time" id="sec3-time-b">--.---s</span>
+                </div>
+                <div class="sector-delta-pill" id="sec3-delta-pill">
+                  Delta: --
+                </div>
+              </div>
+            </div>
+
+            <!-- Total Lap Time Summary -->
+            <div class="lap-sector-card lap-total-card">
+              <div class="sector-card-header">
+                <span>TOTAL LAP TIME</span>
+                <i class="fa-solid fa-stopwatch sector-icon"></i>
+              </div>
+              <div class="sector-card-body">
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="total-name-a">Driver A</span>
+                  <span class="sec-driver-time" id="total-time-a">--:--.---</span>
+                </div>
+                <div class="sector-driver-row">
+                  <span class="sec-driver-name" id="total-name-b">Driver B</span>
+                  <span class="sec-driver-time" id="total-time-b">--:--.---</span>
+                </div>
+                <div class="sector-delta-pill highlight-pill" id="total-delta-pill">
+                  Delta: --
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts & Track Overlay Split Layout -->
+          <div class="lap-analytics-split-layout">
+            <!-- Left: Sector Comparison Bar Chart -->
+            <div class="chart-card">
+              <div class="chart-header">
+                <div class="chart-title-group">
+                  <h3><i class="fa-solid fa-chart-column"></i> Sector Breakdown Comparison</h3>
+                  <span class="chart-subtitle">Direct comparison of Sector 1, Sector 2, and Sector 3 durations (seconds)</span>
+                </div>
+              </div>
+              <div class="chart-wrapper">
+                <canvas id="lapAnalyticsSectorChart"></canvas>
+              </div>
+            </div>
+
+            <!-- Right: Track Racing Line Overlay -->
+            <div class="chart-card" id="track-overlay-card">
+              <div class="chart-header">
+                <div class="chart-title-group">
+                  <h3><i class="fa-solid fa-route"></i> Track & Racing Line Overlay</h3>
+                  <span class="chart-subtitle">Telemetry overlay of track geometry and driving trajectories</span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                  <div class="track-legend" id="track-overlay-legend">
+                    <span class="legend-item"><span class="legend-dot" id="legend-dot-a"></span><span id="legend-label-a">Driver A</span></span>
+                    <span class="legend-item"><span class="legend-dot" id="legend-dot-b"></span><span id="legend-label-b">Driver B</span></span>
+                  </div>
+                  
+                  <!-- Sector Range Selector -->
+                  <select id="track-sector-range" class="lap-select-filter" style="padding: 6px 10px; border-radius: 8px; font-size: 0.8rem; font-weight: 600; cursor: pointer; outline: none; background: var(--bg-input); border: 1px solid var(--border-color); color: var(--text-primary);">
+                    <option value="FULL">Full Lap</option>
+                    <option value="S1">Sector 1</option>
+                    <option value="S2">Sector 2</option>
+                    <option value="S3">Sector 3</option>
+                  </select>
+
+                  <button id="track-reset-zoom-btn" class="btn-outline btn-sm" style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 600;" title="Reset Zoom and Pan">
+                    <i class="fa-solid fa-arrows-to-eye"></i> Reset
+                  </button>
+
+                  <button id="track-fullscreen-btn" class="btn-outline btn-sm" style="display: flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; font-weight: 600;">
+                    <i class="fa-solid fa-expand"></i> Fullscreen
+                  </button>
+                </div>
+              </div>
+              <div class="track-canvas-wrapper" style="position: relative; width: 100%; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.25); border-radius: 12px; overflow: hidden; cursor: grab;">
+                
+                <!-- Floating Live Telemetry Timing Overlay Box -->
+                <div id="track-live-timing-overlay" style="position: absolute; top: 16px; left: 16px; background: rgba(16, 19, 27, 0.88); backdrop-filter: blur(8px); border: 1px solid var(--border-color); border-radius: 10px; padding: 12px 16px; min-width: 200px; display: flex; flex-direction: column; gap: 8px; z-index: 100; font-family: 'Outfit', sans-serif; pointer-events: none; box-shadow: 0 4px 20px rgba(0,0,0,0.5);">
+                  <div style="font-size: 0.68rem; font-weight: 800; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 6px;">
+                    <span class="pulse-indicator" style="width: 6px; height: 6px; border-radius: 50%; background-color: var(--accent-red); display: inline-block;"></span>
+                    Live Telemetry stopwatch
+                  </div>
+                  <div id="live-timing-row-a" style="display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; font-weight: 600;">
+                    <span id="live-acronym-a" style="color: #3671c6;">DRV A</span>
+                    <span id="live-time-a" style="font-family: monospace; font-weight: 700; color: #fff;">0.00s</span>
+                  </div>
+                  <div id="live-timing-row-b" style="display: flex; justify-content: space-between; align-items: center; font-size: 0.88rem; font-weight: 600;">
+                    <span id="live-acronym-b" style="color: #ff8000;">DRV B</span>
+                    <span id="live-time-b" style="font-family: monospace; font-weight: 700; color: #fff;">0.00s</span>
+                  </div>
+                  <div id="live-timing-gap" style="font-size: 0.76rem; font-weight: 700; color: var(--accent-red); text-align: right; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 5px;">
+                    Gap: 0.000s
+                  </div>
+                </div>
+
+                <div id="track-zoom-tip" style="position: absolute; bottom: 12px; right: 16px; background: rgba(0,0,0,0.65); padding: 4px 10px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; color: rgba(255,255,255,0.7); z-index: 50; display: flex; align-items: center; gap: 6px; pointer-events: none;">
+                  <i class="fa-solid fa-circle-info"></i> Scroll wheel to zoom, drag to pan
+                </div>
+
+                <div id="track-loading-overlay" class="track-loading hidden">
+                  <div class="spinner"></div>
+                  <span>Fetching telemetry coordinates...</span>
+                </div>
+                <canvas id="trackOverlayCanvas" style="width: 100%; height: 100%;"></canvas>
+              </div>
+              
+              <!-- Animation Controls -->
+              <div class="track-animation-controls" style="display: flex; align-items: center; gap: 16px; margin-top: 14px; background: rgba(0,0,0,0.25); padding: 12px 20px; border-radius: 10px; border: 1px solid var(--border-color);">
+                <button id="track-play-btn" class="btn-outline btn-sm" style="min-width: 80px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+                  <i class="fa-solid fa-play"></i> Play
+                </button>
+                
+                <!-- Timeline slider with sector tick marks under it -->
+                <div class="slider-timeline-container" style="position: relative; display: flex; flex-direction: column; gap: 6px; flex: 1;">
+                  <input type="range" id="track-anim-slider" min="0" max="1000" value="0" style="width: 100%; cursor: pointer; height: 6px; border-radius: 3px; accent-color: var(--accent-red); margin: 0; background: rgba(255,255,255,0.1);">
+                  <div id="track-sector-ticks" style="position: relative; width: 100%; height: 18px; font-size: 0.72rem; font-weight: 700; color: var(--text-secondary);">
+                    <!-- Dynamic sector ticks will be rendered here by JS -->
+                  </div>
+                </div>
+
+                <span id="track-anim-time" style="font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 0.9rem; color: var(--text-secondary); min-width: 120px; text-align: right;">0.00s / 0.00s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: Drivers Championship -->
+        <div id="panel-drivers-champ" class="tab-panel hidden">
+          <!-- Drivers Season Story Chart Card -->
+          <div class="chart-card" style="margin-bottom: 24px;">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3><i class="fa-solid fa-timeline"></i> Drivers Championship Season Story</h3>
+                <p class="chart-subtitle">Race-by-race points progression showing how each race week changed the title battle</p>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="driversSeasonStoryChart"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card standings-card">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3 id="drivers-champ-title"><i class="fa-solid fa-trophy"></i> Drivers Championship Standings</h3>
+                <p id="drivers-champ-subtitle" class="chart-subtitle">Season points classification across completed races</p>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Driver</th>
+                    <th>Team</th>
+                    <th>Wins</th>
+                    <th>Podiums</th>
+                    <th>Total Points</th>
+                  </tr>
+                </thead>
+                <tbody id="drivers-champ-body">
+                  <tr><td colspan="6" class="loading-cell">Loading drivers championship...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Constructors Championship -->
+        <div id="panel-constructors-champ" class="tab-panel hidden">
+          <!-- Constructors Season Story Chart Card -->
+          <div class="chart-card" style="margin-bottom: 24px;">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3><i class="fa-solid fa-timeline"></i> Constructors Championship Season Story</h3>
+                <p class="chart-subtitle">Race-by-race points progression showing how each race week changed constructor standings</p>
+              </div>
+            </div>
+            <div class="chart-wrapper">
+              <canvas id="constructorsSeasonStoryChart"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card standings-card">
+            <div class="chart-header">
+              <div class="chart-title-group">
+                <h3 id="constructors-champ-title"><i class="fa-solid fa-shield-halved"></i> Constructors Championship Standings</h3>
+                <p id="constructors-champ-subtitle" class="chart-subtitle">Season points classification by constructor team</p>
+              </div>
+            </div>
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Constructor Team</th>
+                    <th>Wins</th>
+                    <th>Podiums</th>
+                    <th>Total Points</th>
+                  </tr>
+                </thead>
+                <tbody id="constructors-champ-body">
+                  <tr><td colspan="5" class="loading-cell">Loading constructors championship...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Main Script -->
+  <script type="module">
+// OpenF1 & Jolpi Ergast Analytics Dashboard - Main Logic
+
+// API Configuration
+const API_BASE = 'https://api.openf1.org/v1';
+const JOLPI_BASE = 'https://api.jolpi.ca/ergast/f1';
+const DEFAULT_SESSION_KEY = 9472; // 2024 Bahrain GP Race
+const DEFAULT_YEAR = '2026';
+
+// Global Caches
+const championshipCache = {};
+const seasonStoryCache = {};
+let driversStoryChartInstance = null;
+let constructorsStoryChartInstance = null;
+let lapAnalyticsSectorChartInstance = null;
+const trackLocationCache = {};
+const lapAnalyticsState = {
+  driverA: null,
+  modeA: 'FASTEST',
+  tireA: 'ALL',
+  driverB: null,
+  modeB: 'AVERAGE',
+  tireB: 'ALL',
+  initialized: false
+};
+
+const lapAnimation = {
+  active: false,
+  timerId: null,
+  maxTime: 0,
+  currentTime: 0,
+  pointsA: [],
+  pointsB: [],
+  colorA: '',
+  colorB: '',
+  acronymA: '',
+  acronymB: '',
+  statsA: null,
+  statsB: null,
+  canvas: null
+};
+
+let trackZoom = 1.0;
+let trackPanX = 0;
+let trackPanY = 0;
+let isPanningTrack = false;
+let panStartX = 0;
+let panStartY = 0;
+
+// Official F1 Team Hex Colors
+const TEAM_HEX_MAP = {
+  'Red Bull': '3671c6',
+  'Red Bull Racing': '3671c6',
+  'McLaren': 'ff8000',
+  'Ferrari': 'e8002d',
+  'Mercedes': '27f4d2',
+  'Aston Martin': '229971',
+  'Alpine': '0093cc',
+  'Williams': '64c4ff',
+  'RB': '6692ff',
+  'Racing Bulls': '6692ff',
+  'AlphaTauri': '6692ff',
+  'Sauber': '52e252',
+  'Kick Sauber': '52e252',
+  'Alfa Romeo': '900000',
+  'Haas': 'b6babd',
+  'Cadillac': 'd1b26f',
+  'Audi': 'eb4526'
+};
+
+// Friendly Team Names Normalizer
+function getFriendlyTeamName(rawName) {
+  if (!rawName) return 'Team';
+  const name = rawName.trim();
+  const lower = name.toLowerCase();
+
+  if (lower.includes('red bull') || lower.includes('oracle red bull')) return 'Red Bull Racing';
+  if (lower.includes('mclaren')) return 'McLaren';
+  if (lower.includes('ferrari')) return 'Ferrari';
+  if (lower.includes('mercedes')) return 'Mercedes';
+  if (lower.includes('racing bulls') || lower.includes('rb f1') || lower.startsWith('rb ') || lower === 'rb') return 'Racing Bulls';
+  if (lower.includes('alphatauri')) return 'AlphaTauri';
+  if (lower.includes('aston martin')) return 'Aston Martin';
+  if (lower.includes('alpine')) return 'Alpine';
+  if (lower.includes('williams')) return 'Williams';
+  if (lower.includes('haas')) return 'Haas';
+  if (lower.includes('cadillac')) return 'Cadillac';
+  if (lower.includes('audi')) return 'Audi';
+  if (lower.includes('kick sauber') || lower.includes('sauber')) return 'Sauber';
+  if (lower.includes('alfa romeo')) return 'Alfa Romeo';
+  if (lower.includes('renault')) return 'Renault';
+  if (lower.includes('racing point')) return 'Racing Point';
+  if (lower.includes('force india')) return 'Force India';
+  if (lower.includes('toro rosso')) return 'Toro Rosso';
+
+  // Generic cleanup: strip 'F1 Team', 'Formula 1 Team', 'Racing Team'
+  return name
+    .replace(/\s+f1\s+team/gi, '')
+    .replace(/\s+formula\s+1\s+team/gi, '')
+    .replace(/\s+racing\s+team/gi, '')
+    .replace(/\s+team/gi, '')
+    .trim() || name;
+}
+
+// Inline Vector Team Logo Icons (24x24 viewBox, self-contained)
+const TEAM_LOGO_SVGS = {
+  'Mercedes': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#27f4d2" d="M12 0c6.623 0 12 5.377 12 12s-5.377 12-12 12S0 18.623 0 12 5.377 0 12 0zM3.245 17.539A10.357 10.357 0 0012 22.36c3.681 0 6.917-1.924 8.755-4.821L12 14.203zm10.663-6.641l7.267 5.915A10.306 10.306 0 0022.36 12c0-5.577-4.417-10.131-9.94-10.352zm-2.328-9.25C6.057 1.869 1.64 6.423 1.64 12c0 1.737.428 3.374 1.185 4.813l7.267-5.915z"/></svg>`,
+  'Ferrari': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd300" d="M4 2h16v11c0 5-4 8.2-8 9.8C8 21.2 4 18 4 13V2z"/><rect x="4" y="2" width="5.33" height="2" fill="#009246"/><rect x="9.33" y="2" width="5.34" height="2" fill="#ffffff"/><rect x="14.67" y="2" width="5.33" height="2" fill="#ce2b37"/><path fill="#111827" d="M13.8 6.4c-.7 0-1.3.4-1.5 1-.4-.3-1-.2-1.4.2-.5.6-.7 1.5-.3 2.3l-.9 1.3c-.6.2-1.4.1-1.9-.2l-.5.7c.7.6 1.5.9 2.3.8l-.6 1.4-1.7.8.4.8 1.6-.6.1 1.6-.8 1.8.8.4.9-1.7.1-1.3c.6.2 1.2.1 1.7-.2l1.1 1.7-.4 1.8.9.2.6-2-1-2.1c.5-.6.8-1.4.8-2.2l1.1-.8.4-.7-1-.3c.1-.5-.1-1-.4-1.4l.8-.7-.6-.7-.8.6c-.3-.2-.6-.2-.9-.2z"/></svg>`,
+  'McLaren': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff8000" d="M1.5 16.8C7.8 9.2 18.8 4.4 22.2 7.2c1.4 1.2-.2 4.3-6.4 8.6-1.4 1-2.7 1.7-3.6 2.1 4.1-4.1 4.6-6.9.2-5.9-3.6.8-7.4 2.7-10.9 4.8z"/></svg>`,
+  'Red Bull Racing': `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.2" fill="#facc15"/><path fill="#e10600" d="M2 14.5c2-1.4 4.2-2.2 6.6-2.1 1.3.1 2.2.8 2.9 1.6l.5.6.5-.6c.7-.8 1.6-1.5 2.9-1.6 2.4-.1 4.6.7 6.6 2.1l-.8 1c-1.7-.8-3.4-1-5.1-.5-.9.3-1.7.9-2.2 1.7l-.5-.6-.9 1.4-.5-1.1-.5 1.1-.9-1.4-.5.6c-.5-.8-1.3-1.4-2.2-1.7-1.7-.5-3.4-.3-5.1.5l-.8-1zm2.2-4.2c.6-1 1.7-1.6 2.8-1.4.5.1.9.3 1.2.6-.9-.1-1.7.2-2.3.8l-1.7 0zm15.6 0l-1.7 0c-.6-.6-1.4-.9-2.3-.8.3-.3.7-.5 1.2-.6 1.1-.2 2.2.4 2.8 1.4z"/></svg>`,
+  'Aston Martin': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#229971" d="M1 8.5h22l-2.4 3.4-8.6 3.6-8.6-3.6L1 8.5z"/><path fill="#c9f227" d="M2.6 9.6h18.8l-.8 1.1H3.4l-.8-1.1zm2.2 2h14.4l-1.2 1.1H6l-1.2-1.1zm3.4 2h7.6L12 15.2l-3.8-1.6z"/></svg>`,
+  'Alpine': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#0093cc" d="M13.8 4L3.5 19.5h3.8l2.5-3.9h5.6l-1.3 3.9h3.5L21 4h-7.2zm-2 8.7l3-4.7h2.4l-1.5 4.7h-3.9z"/><path fill="#ff80b0" d="M2.5 14.3h15.2l-1.2 2H1.3l1.2-2z"/></svg>`,
+  'Williams': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#64c4ff" d="M1.5 6h3.4l2.7 8.4L10.9 6h3l2.6 8.4L19.8 6h3.2l-5 12.5h-3l-2.6-8.1-3.3 8.1h-3L1.5 6z"/><path fill="#005aff" d="M3.2 17.5h17.6l-.8 1.5H2.4l.8-1.5z"/></svg>`,
+  'Haas': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e10600" d="M4.5 4h4.2v6.2h6.6V4h4.2v16h-4.2v-6.2H8.7V20H4.5V4z"/><path fill="#e5e7eb" d="M3 10.7h18v2.6H3v-2.6z"/></svg>`,
+  'Racing Bulls': `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4" fill="#1d4ed8"/><path fill="#ffffff" d="M5 8h4.5c1.5 0 2.5.8 2.5 2.1 0 1-.6 1.7-1.5 2l1.8 3.4H9.9l-1.5-3H7.2v3H5V8zm2.2 1.7v1.5h2c.5 0 .8-.3.8-.7 0-.5-.3-.8-.8-.8h-2zm6.1-1.7h4.2c1.3 0 2.1.7 2.1 1.8 0 .7-.4 1.3-1 1.5.8.2 1.3.9 1.3 1.7 0 1.2-.9 2-2.3 2h-4.3V8zm2.2 1.6v1.2h1.7c.4 0 .7-.2.7-.6 0-.4-.3-.6-.7-.6h-1.7zm0 2.7v1.3h1.9c.5 0 .8-.3.8-.6 0-.4-.3-.7-.8-.7h-1.9z"/></svg>`,
+  'Sauber': `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="12,1.5 21,6.7 21,17.3 12,22.5 3,17.3 3,6.7" fill="#111827" stroke="#52e252" stroke-width="2"/><path fill="#52e252" d="M15.8 8.3H9.5c-1.1 0-1.9.7-1.9 1.7 0 1 .7 1.6 1.8 1.8l3.5.6c.4.1.6.3.6.6 0 .4-.3.6-.8.6H7.6v2.1h5.8c1.4 0 2.4-.8 2.4-2 0-1.1-.7-1.8-2-2l-3.4-.6c-.4-.1-.6-.2-.6-.5 0-.3.3-.5.7-.5h5.3V8.3z"/></svg>`,
+  'Audi': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f3f4f6" d="M19.848,7.848c-0.992,0-1.902,0.348-2.616,0.928c-0.714-0.58-1.624-0.928-2.616-0.928 c-0.992,0-1.902,0.348-2.616,0.928c-0.714-0.58-1.624-0.928-2.616-0.928c-0.992,0-1.902,0.348-2.616,0.928 c-0.714-0.58-1.624-0.928-2.616-0.928C1.859,7.848,0,9.707,0,12s1.859,4.152,4.152,4.152c0.992,0,1.902-0.348,2.616-0.928 c0.714,0.58,1.624,0.928,2.616,0.928c0.992,0,1.902-0.348,2.616-0.928c0.714,0.58,1.624,0.928,2.616,0.928 c0.992,0,1.902-0.348,2.616-0.928c0.714,0.58,1.624,0.928,2.616,0.928C22.141,16.152,24,14.293,24,12S22.141,7.848,19.848,7.848z M17.232,13.866c-0.376-0.526-0.598-1.17-0.598-1.866c0-0.696,0.222-1.34,0.598-1.866c0.376,0.526,0.598,1.17,0.598,1.866 C17.83,12.696,17.608,13.34,17.232,13.866z M12,13.866c-0.376-0.526-0.598-1.17-0.598-1.866c0-0.696,0.222-1.34,0.598-1.866 c0.376,0.526,0.598,1.17,0.598,1.866C12.598,12.696,12.376,13.34,12,13.866z M6.768,13.866C6.392,13.34,6.17,12.696,6.17,12 c0-0.696,0.222-1.34,0.598-1.866C7.144,10.66,7.366,11.304,7.366,12C7.366,12.696,7.144,13.34,6.768,13.866z M0.938,12 c0-1.775,1.439-3.214,3.214-3.214c0.736,0,1.414,0.248,1.956,0.665C5.56,10.154,5.232,11.039,5.232,12 c0,0.961,0.328,1.846,0.876,2.549c-0.542,0.416-1.22,0.665-1.956,0.665C2.377,15.214,0.938,13.775,0.938,12z M7.428,14.549 C7.976,13.846,8.304,12.961,8.304,12c0-0.961-0.328-1.846-0.876-2.549c0.542-0.416,1.22-0.665,1.956-0.665 c0.736,0,1.414,0.248,1.956,0.665c-0.549,0.704-0.876,1.588-0.876,2.549c0,0.961,0.328,1.846,0.876,2.549 c-0.542,0.416-1.22,0.665-1.956,0.665C8.648,15.214,7.97,14.966,7.428,14.549z M12.66,14.549c0.549-0.704,0.876-1.588,0.876-2.549 c0-0.961-0.328-1.846-0.876-2.55c0.542-0.416,1.22-0.665,1.956-0.665s1.414,0.248,1.956,0.665 c-0.549,0.704-0.876,1.588-0.876,2.549c0,0.961,0.328,1.846,0.876,2.549c-0.542,0.416-1.22,0.665-1.956,0.665 C13.88,15.214,13.202,14.966,12.66,14.549z M19.848,15.214c-0.736,0-1.414-0.248-1.956-0.665c0.548-0.704,0.876-1.588,0.876-2.549 c0-0.961-0.328-1.846-0.876-2.549c0.542-0.416,1.22-0.665,1.956-0.665c1.775,0,3.214,1.439,3.214,3.214 S21.623,15.214,19.848,15.214z"/></svg>`,
+  'Cadillac': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d1b26f" d="M2.787 9.414h2.104l-.398-.719h7.139v.717h.238v-.965H2.135l.652.967zm.202.948h8.879v-.719H2.874l.115.719zm2.255 1.204h-2.06l-.16-.981h8.846v.981h-.239v-.751H5.169l.075.751zm3.299.692h3.326v.515H8.543v-.515zm3.589-3.811h3.357v1.444h-3.357V8.447zm-8.469 5.569c.054.086.155.186.49.281.146.037.305.074.515.122l.08.019H8.31v-.51H3.616c.013.03.028.06.046.088h.001zm4.647-.779H3.459l-.238-1.44H8.31v1.44zm.232 2.021c1.243.253 2.457.488 3.329.63V13.47H8.542V15.258zm12.276-3.692h-5.1v-1.445h5.333l-.233 1.445zm-5.1-2.66v.513l5.485-.002.344-.511h-5.829zM0 7.306l1.616 2.369c.177 1.006.64 3.599.693 3.85l.006.032c.148.706.239 1.139 1.59 1.473 1.825.45 5.997 1.323 8.094 1.664 2.097-.341 6.271-1.215 8.097-1.664 1.35-.334 1.44-.767 1.589-1.473l.006-.032c.053-.253.516-2.844.693-3.85L24 7.306H0zm21.454 2.335-.277 1.717c-.16.994-.267 1.657-.32 1.951l-.007.035-.012.07c-.127.692-.183 1.002-.91 1.205-1.516.373-5.908 1.31-7.927 1.626-2.018-.316-6.41-1.254-7.925-1.626-.727-.203-.783-.513-.91-1.206l-.019-.104c-.053-.288-.156-.93-.31-1.89v-.001L2.55 9.64 1.276 7.75h21.45l-1.272 1.89v.001zm-9.084 3.132h-.238v-.976h8.65l-.16.978h-2.004c.031-.171.09-.659.099-.73H12.37v.728zm-.238.942h8.322l.134-.716h-8.456v.716zm0-3.129h3.358v.516h-3.358v-.516zm0 3.342v1.959c2.115-.36 6.223-1.205 7.718-1.592.338-.087.438-.193.492-.279a.448.448 0 0 0 .045-.088h-8.255zm2.296 1.282-.415.082c-.21.042-.665.125-1.065.199l-.577.106v-1.422h5.88c-.27.33-.812.437-3.823 1.035z"/></svg>`,
+  'Renault': `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffd300" d="M17.463 11.99l-4.097-7.692-.924 1.707 3.213 5.985-5.483 10.283L4.69 11.99 11.096 0H9.27L2.882 11.99 9.269 24h1.807zm3.655 0L14.711 0h-1.807L6.517 11.99l4.117 7.712.904-1.707-3.193-6.005 5.463-10.263L19.29 11.99 12.904 24h1.807Z"/></svg>`,
+  'AlphaTauri': `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#1e293b" stroke="#6692ff" stroke-width="1.5"/><path fill="#ffffff" d="M5.5 16L9.5 7h2l3.8 9h-2l-.8-2H8.3l-.8 2H5.5zm3.4-3.7h2.9l-1.4-3.5-1.5 3.5zM14 7h5.5v1.8h-1.8V16h-1.9V8.8H14V7z"/></svg>`,
+  'Alfa Romeo': `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="#111827" stroke="#b91c1c" stroke-width="2"/><path fill="#ffffff" d="M12 2.8A9.2 9.2 0 0 0 2.8 12A9.2 9.2 0 0 0 12 21.2V2.8z"/><path fill="#e10600" d="M6.2 7.5h2v3.5h3.5v2H8.2v3.5h-2V13H2.8v-2h3.4V7.5z"/><path fill="#39c239" d="M14.2 6.5c1.6 1.2 2.8 3.2 2.2 5.4-.5 1.8-2 2.8-1.5 4.6.2.8.8 1.5 1.5 2-.9-.2-1.8-.9-2.2-1.8-.7-1.6.4-3.1 1-4.6.6-1.4 0-3-1-4.1V6.5z"/></svg>`
+};
+
+function getTeamLogoSvg(rawTeamName, fallbackColor = '#9ca3af') {
+  const friendly = getFriendlyTeamName(rawTeamName);
+  if (TEAM_LOGO_SVGS[friendly]) return TEAM_LOGO_SVGS[friendly];
+  const initial = (friendly || 'F1').charAt(0).toUpperCase();
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="${fallbackColor}" stroke-width="2"/><text x="12" y="16" text-anchor="middle" fill="${fallbackColor}" font-size="11" font-weight="800" font-family="Outfit, sans-serif">${initial}</text></svg>`;
+}
+
+// Active year's dynamic roster: acronym -> { number, color, team, points }
+let activeYearRoster = {};
+
+// Hand-curated F1 team color pairings inspired by F1 dataviz community standards.
+// Teammate 1 (highest points) gets primary; Teammate 2 gets secondary.
+const TEAM_COLORS_MAP = {
+  'Red Bull': { primary: '#3671c6', secondary: '#f97316' }, // Blue & Yellow/Orange
+  'Red Bull Racing': { primary: '#3671c6', secondary: '#f97316' },
+  'McLaren': { primary: '#ff8000', secondary: '#47c0ff' },  // Papaya & Gulf Blue
+  'Ferrari': { primary: '#e8002d', secondary: '#ffffff' },  // Red & White
+  'Mercedes': { primary: '#27f4d2', secondary: '#c8c8c8' }, // Teal & Silver
+  'Aston Martin': { primary: '#229971', secondary: '#c9f227' }, // Green & Lime Green
+  'Alpine': { primary: '#0093cc', secondary: '#ff80b0' },   // Blue & Pink
+  'Williams': { primary: '#005aff', secondary: '#64c4ff' }, // Dark Blue & Sky Blue
+  'RB': { primary: '#6692ff', secondary: '#ffffff' },       // Blue & White
+  'Racing Bulls': { primary: '#6692ff', secondary: '#ffffff' },
+  'Sauber': { primary: '#52e252', secondary: '#000000' },    // Green & Black
+  'Kick Sauber': { primary: '#52e252', secondary: '#000000' },
+  'Alfa Romeo': { primary: '#900000', secondary: '#ffffff' },
+  'Haas': { primary: '#b6babd', secondary: '#e10600' },     // Grey & Red
+  'Haas F1 Team': { primary: '#b6babd', secondary: '#e10600' },
+  'Audi': { primary: '#eb4526', secondary: '#000000' }      // Red & Black
+};
+
+// Generates an alternate color by adjusting lightness if not in curated map
+function getAlternateColor(hex) {
+  if (!hex.startsWith('#')) hex = '#' + hex;
+  let r = parseInt(hex.slice(1, 3), 16) / 255;
+  let g = parseInt(hex.slice(3, 5), 16) / 255;
+  let b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h, s, l = (max + min) / 2;
+  if (max === min) {
+    h = s = 0;
+  } else {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+      case g: h = (b - r) / d + 2; break;
+      case b: h = (r - g) / d + 4; break;
+    }
+    h /= 6;
+  }
+  const targetL = l > 0.5 ? Math.max(0.2, l - 0.25) : Math.min(0.8, l + 0.25);
+  const q = targetL < 0.5 ? targetL * (1 + s) : targetL + s - targetL * s;
+  const p = 2 * targetL - q;
+  const hue2rgb = t => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const newR = Math.round(hue2rgb(h + 1 / 3) * 255);
+  const newG = Math.round(hue2rgb(h) * 255);
+  const newB = Math.round(hue2rgb(h - 1 / 3) * 255);
+  return '#' + ((1 << 24) + (newR << 16) + (newG << 8) + newB).toString(16).slice(1);
+}
+
+// Dynamically updates year-tied roster, driver numbers & points-based teammate colors
+async function updateActiveYearRoster(year) {
+  setStatus(`Updating dynamic F1 roster for ${year}...`, true);
+
+  // 1. Get standings points
+  let standings = championshipCache[year];
+  if (!standings) {
+    standings = await loadSeasonStandingsFromErgast(year);
+    if (standings) {
+      championshipCache[year] = standings;
+    }
+  }
+
+  if (!standings) {
+    activeYearRoster = {};
+    setStatus('Ready');
+    return;
+  }
+
+  // 2. Fetch driver numbers from first race of this season
+  let sessionKey = null;
+  const yearSessions = state.sessions.filter(s => s.year === parseInt(year));
+  if (yearSessions.length > 0) {
+    const races = yearSessions.filter(s => s.session_name === 'Race');
+    races.sort((a, b) => new Date(a.date_start) - new Date(b.date_start));
+    sessionKey = races.length > 0 ? races[0].session_key : yearSessions[0].session_key;
+  }
+
+  let openF1Drivers = [];
+  if (sessionKey) {
+    openF1Drivers = await fetchJSONSafely('drivers', { session_key: sessionKey });
+  }
+
+  const openF1Map = {};
+  openF1Drivers.forEach(d => {
+    openF1Map[d.name_acronym] = {
+      number: d.driver_number,
+      team_name: d.team_name,
+      team_colour: d.team_colour ? `#${d.team_colour}` : null
+    };
+  });
+
+  // Group standings by team
+  const teamGroups = {};
+  standings.driversList.forEach(d => {
+    const matched = openF1Map[d.acronym];
+    const team = matched?.team_name || d.team;
+    if (!teamGroups[team]) teamGroups[team] = [];
+    teamGroups[team].push(d);
+  });
+
+  const roster = {};
+  Object.keys(teamGroups).forEach(teamName => {
+    const drivers = teamGroups[teamName];
+    // Sort descending by total season points
+    drivers.sort((a, b) => b.points - a.points);
+
+    // Get curated team colors if defined
+    let teamColors = null;
+    for (const key of Object.keys(TEAM_COLORS_MAP)) {
+      if (teamName.toLowerCase().includes(key.toLowerCase()) || key.toLowerCase().includes(teamName.toLowerCase())) {
+        teamColors = TEAM_COLORS_MAP[key];
+        break;
+      }
+    }
+
+    let primary = '#777777';
+    let secondary = '#b6babd';
+    if (teamColors) {
+      primary = teamColors.primary;
+      secondary = teamColors.secondary;
+    } else {
+      for (const d of drivers) {
+        if (openF1Map[d.acronym]?.team_colour) {
+          primary = openF1Map[d.acronym].team_colour;
+          secondary = getAlternateColor(primary);
+          break;
+        }
+      }
+    }
+
+    drivers.forEach((driver, idx) => {
+      const color = idx === 0 ? primary : secondary;
+      const matched = openF1Map[driver.acronym];
+      const number = matched?.number || driver.driver_number;
+      roster[driver.acronym] = {
+        number,
+        color,
+        team: teamName,
+        points: driver.points
+      };
+    });
+  });
+
+  activeYearRoster = roster;
+  setStatus(`Loaded roster for ${year}`, false);
+}
+
+function getDriverDetails(acronym, year, fallbackNum = '', fallbackColor = '#777777') {
+  const cleanAcronym = (acronym || '').toUpperCase();
+  const entry = activeYearRoster[cleanAcronym];
+  if (entry) {
+    return {
+      number: entry.number || fallbackNum || '',
+      color: entry.color || fallbackColor,
+      team: entry.team || ''
+    };
+  }
+  return {
+    number: fallbackNum || '',
+    color: fallbackColor,
+    team: ''
+  };
+}
+
+// Compound colors matching F1 standards
+const COMPOUND_COLORS = {
+  'SOFT': '#ef4444',        // Red
+  'MEDIUM': '#eab308',      // Yellow
+  'HARD': '#f3f4f6',        // White/Light Gray
+  'INTERMEDIATE': '#22c55e',// Green
+  'WET': '#3b82f6',         // Blue
+  'UNKNOWN': '#6b7280'      // Gray
+};
+
+// Application State
+const state = {
+  meetings: [],
+  sessions: [],
+  selectedSession: null,
+  drivers: [],
+  selectedDrivers: new Set(),
+  selectedChampDrivers: new Set(),
+  selectedChampConstructors: new Set(),
+  laps: [],
+  stints: [],
+  pitStops: [],
+  capOutliers: true,
+  charts: {
+    pace: null,
+    stints: null
+  }
+};
+
+// Helper: Format lap duration (seconds) to m:ss.SSS
+function formatLapTime(seconds) {
+  if (!seconds || isNaN(seconds)) return '--:--.---';
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  const ms = Math.round((seconds - Math.floor(seconds)) * 1000);
+  return `${m}:${s.toString().padStart(2, '0')}.${ms.toString().padStart(3, '0')}`;
+}
+
+// Helper: Sleep for ms
+const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// Helper: Fetch JSON from API safely, checking for status and network errors with retry on 429
+async function fetchJSONSafely(endpoint, params = {}, retries = 4) {
+  const url = new URL(`${API_BASE}/${endpoint}`);
+  Object.keys(params).forEach(key => {
+    const val = params[key];
+    if (val !== undefined && val !== null && !Number.isNaN(val)) {
+      url.searchParams.append(key, val);
+    }
+  });
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const response = await fetch(url);
+      if (response.status === 429) {
+        if (attempt < retries) {
+          const delay = 400 * Math.pow(1.5, attempt);
+          console.warn(`Rate limited (429) on ${url}. Retrying in ${Math.round(delay)}ms... (Attempt ${attempt + 1}/${retries})`);
+          await sleep(delay);
+          continue;
+        }
+      }
+      if (!response.ok) {
+        console.warn(`API returned status ${response.status} for ${url}`);
+        return [];
+      }
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        console.warn(`API returned non-JSON content type for ${url}`);
+        return [];
+      }
+      return await response.json();
+    } catch (error) {
+      if (attempt < retries) {
+        await sleep(300 * (attempt + 1));
+        continue;
+      }
+      console.error(`Error fetching ${url}:`, error);
+      return [];
+    }
+  }
+  return [];
+}
+
+// UI Status Helpers
+function setStatus(text, isLoading = false) {
+  const statusText = document.getElementById('status-text');
+  const spinner = document.getElementById('loading-spinner');
+
+  statusText.textContent = text;
+  if (isLoading) {
+    spinner.classList.remove('hidden');
+  } else {
+    spinner.classList.add('hidden');
+  }
+}
+
+// Init Function
+document.addEventListener('DOMContentLoaded', async () => {
+  setupEventListeners();
+  await loadInitialSetup();
+});
+
+// Setup Events
+function setupEventListeners() {
+  document.getElementById('year-select').addEventListener('change', handleYearChange);
+  document.getElementById('meeting-select').addEventListener('change', handleMeetingChange);
+  document.getElementById('session-select').addEventListener('change', handleSessionChange);
+  document.getElementById('driver-search').addEventListener('input', handleDriverSearch);
+  document.getElementById('toggle-outliers-btn').addEventListener('click', handleToggleOutliers);
+
+  document.getElementById('select-all-btn').addEventListener('click', () => {
+    const year = document.getElementById('year-select')?.value || '2024';
+    if (activeTabId === 'panel-drivers-champ') {
+      const driversList = championshipCache[year]?.driversList || [];
+      driversList.forEach(d => state.selectedChampDrivers.add(d.acronym));
+      updateDriverListUI();
+      if (seasonStoryCache[year]) renderSeasonStoryCharts(seasonStoryCache[year]);
+    } else if (activeTabId === 'panel-constructors-champ') {
+      const constructorsList = championshipCache[year]?.constructorsList || [];
+      constructorsList.forEach(c => state.selectedChampConstructors.add(c.team));
+      updateDriverListUI();
+      if (seasonStoryCache[year]) renderSeasonStoryCharts(seasonStoryCache[year]);
+    } else {
+      state.drivers.forEach(d => state.selectedDrivers.add(d.driver_number));
+      updateDriverListUI();
+      renderCharts();
+    }
+  });
+
+  document.getElementById('clear-all-btn').addEventListener('click', () => {
+    const year = document.getElementById('year-select')?.value || '2024';
+    if (activeTabId === 'panel-drivers-champ') {
+      state.selectedChampDrivers.clear();
+      updateDriverListUI();
+      if (seasonStoryCache[year]) renderSeasonStoryCharts(seasonStoryCache[year]);
+    } else if (activeTabId === 'panel-constructors-champ') {
+      state.selectedChampConstructors.clear();
+      updateDriverListUI();
+      if (seasonStoryCache[year]) renderSeasonStoryCharts(seasonStoryCache[year]);
+    } else {
+      state.selectedDrivers.clear();
+      updateDriverListUI();
+      renderCharts();
+    }
+  });
+
+  // Collapsible sidebar for narrow layouts
+  const toggleBtn = document.getElementById('sidebar-toggle-btn');
+  const sidebarEl = document.querySelector('.sidebar-card');
+  if (toggleBtn && sidebarEl) {
+    if (window.innerWidth <= 1024) {
+      sidebarEl.classList.add('collapsed');
+      const icon = toggleBtn.querySelector('i');
+      if (icon) icon.className = 'fa-solid fa-chevron-down';
+    }
+    toggleBtn.addEventListener('click', () => {
+      sidebarEl.classList.toggle('collapsed');
+      const icon = toggleBtn.querySelector('i');
+      if (icon) {
+        if (sidebarEl.classList.contains('collapsed')) {
+          icon.className = 'fa-solid fa-chevron-down';
+        } else {
+          icon.className = 'fa-solid fa-chevron-up';
+        }
+      }
+    });
+  }
+
+  setupTabListeners();
+}
+
+// Load sessions and meetings for the default year on start
+async function loadInitialSetup() {
+  setStatus('Loading sessions list...', true);
+  try {
+    // We fetch sessions of the selected year
+    const year = document.getElementById('year-select').value;
+    await fetchSessionsForYear(year);
+
+    // Select default meeting/session
+    const meetingSelect = document.getElementById('meeting-select');
+    const sessionSelect = document.getElementById('session-select');
+
+    let defaultSession;
+
+    // If we loaded 2024, try to look for our DEFAULT_SESSION_KEY (9472)
+    if (year === '2024') {
+      defaultSession = state.sessions.find(s => s.session_key === DEFAULT_SESSION_KEY);
+    }
+
+    // If not found (or another year), find the latest completed session of that year
+    if (!defaultSession && state.sessions.length > 0) {
+      const now = new Date();
+      const completed = state.sessions.filter(s => new Date(s.date_end) < now);
+
+      if (completed.length > 0) {
+        // Sort by date descending to get the most recent event first
+        completed.sort((a, b) => new Date(b.date_start) - new Date(a.date_start));
+        // Prefer the Race of the latest meeting if it exists
+        const latestMeetingKey = completed[0].meeting_key;
+        const latestMeetingSessions = completed.filter(s => s.meeting_key === latestMeetingKey);
+        defaultSession = latestMeetingSessions.find(s => s.session_name === 'Race') || latestMeetingSessions[0];
+      } else {
+        defaultSession = state.sessions[0];
+      }
+    }
+
+    // If still no sessions found (e.g. 2026 has no data yet in OpenF1), gracefully fall back to 2024
+    if (!defaultSession && year !== '2024') {
+      console.warn(`No sessions found for ${year}, falling back to 2024 default session`);
+      const yearSelect = document.getElementById('year-select');
+      if (yearSelect) yearSelect.value = '2024';
+      await fetchSessionsForYear('2024');
+      defaultSession = state.sessions.find(s => s.session_key === DEFAULT_SESSION_KEY) || state.sessions[0];
+    }
+
+    if (defaultSession) {
+      meetingSelect.value = defaultSession.meeting_key;
+      // Trigger session population
+      populateSessionsDropdown(defaultSession.meeting_key);
+      sessionSelect.value = defaultSession.session_key;
+
+      // Load the data
+      await loadSessionData(defaultSession.session_key);
+    } else {
+      // Fallback: select first items
+      if (meetingSelect.options.length > 0) {
+        meetingSelect.selectedIndex = 0;
+        populateSessionsDropdown(meetingSelect.value);
+        if (sessionSelect.options.length > 0) {
+          sessionSelect.selectedIndex = 0;
+          await loadSessionData(sessionSelect.value);
+        }
+      }
+    }
+
+    // Preload last 3 seasons (2024, 2023, 2022) championship standings and story graphs in background
+    preloadLast3Seasons();
+  } catch (error) {
+    console.error(error);
+    setStatus('Error loading initial sessions', false);
+  }
+}
+
+// Fetch sessions list for a specific year
+async function fetchSessionsForYear(year) {
+  const data = await fetchJSONSafely('sessions', { year });
+
+  state.sessions = data;
+
+  // Extract unique meetings (Grand Prix events)
+  const uniqueMeetings = [];
+  const seenMeetings = new Set();
+
+  data.forEach(session => {
+    if (!seenMeetings.has(session.meeting_key)) {
+      seenMeetings.add(session.meeting_key);
+      uniqueMeetings.push({
+        meeting_key: session.meeting_key,
+        meeting_name: session.meeting_name || `${session.country_name} GP`,
+        country_name: session.country_name,
+        circuit_short_name: session.circuit_short_name,
+        date_start: new Date(session.date_start)
+      });
+    }
+  });
+
+  // Sort meetings by date ascending
+  uniqueMeetings.sort((a, b) => a.date_start - b.date_start);
+  state.meetings = uniqueMeetings;
+
+  populateMeetingsDropdown();
+
+  // Compute dynamic driver colors and numbers based on standings points and first race session
+  await updateActiveYearRoster(year);
+}
+
+function populateMeetingsDropdown() {
+  const select = document.getElementById('meeting-select');
+  select.innerHTML = '';
+
+  state.meetings.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.meeting_key;
+    opt.textContent = `${m.meeting_name} (${m.circuit_short_name})`;
+    select.appendChild(opt);
+  });
+
+  select.disabled = false;
+}
+
+function populateSessionsDropdown(meetingKey) {
+  const select = document.getElementById('session-select');
+  select.innerHTML = '';
+
+  const mKey = parseInt(meetingKey);
+  const filtered = state.sessions.filter(s => s.meeting_key === mKey);
+
+  // Sort sessions: Practice -> Qualifying -> Race
+  const sessionOrder = { 'Practice 1': 1, 'Practice 2': 2, 'Practice 3': 3, 'Qualifying': 4, 'Sprint': 5, 'Race': 6 };
+  filtered.sort((a, b) => {
+    const orderA = sessionOrder[a.session_name] || 99;
+    const orderB = sessionOrder[b.session_name] || 99;
+    return orderA - orderB;
+  });
+
+  filtered.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.session_key;
+    opt.textContent = s.session_name;
+    select.appendChild(opt);
+  });
+
+  select.disabled = false;
+}
+
+// Event Handlers for selectors
+async function handleYearChange(e) {
+  state.selectedChampDrivers.clear();
+  state.selectedChampConstructors.clear();
+  setStatus('Loading events for ' + e.target.value + '...', true);
+  try {
+    await fetchSessionsForYear(e.target.value);
+    if (state.meetings.length > 0) {
+      document.getElementById('meeting-select').selectedIndex = 0;
+      populateSessionsDropdown(state.meetings[0].meeting_key);
+      const sessionKey = document.getElementById('session-select').value;
+      if (sessionKey) {
+        await loadSessionData(sessionKey);
+      }
+    } else {
+      setStatus('No events found for ' + e.target.value);
+    }
+  } catch (error) {
+    console.error(error);
+    setStatus('Failed to load events for ' + e.target.value);
+  }
+}
+
+async function handleMeetingChange(e) {
+  populateSessionsDropdown(e.target.value);
+  const sessionKey = document.getElementById('session-select').value;
+  if (sessionKey) {
+    await loadSessionData(sessionKey);
+  }
+}
+
+async function handleSessionChange(e) {
+  const sessionKey = e.target.value;
+  if (sessionKey) {
+    await loadSessionData(sessionKey);
+  }
+}
+
+let activeLoadId = 0;
+
+// Fetch and load all data metrics for selected session
+async function loadSessionData(sessionKey) {
+  const currentLoadId = ++activeLoadId;
+  setStatus('Fetching session details...', true);
+  document.getElementById('year-select').disabled = true;
+  document.getElementById('meeting-select').disabled = true;
+  document.getElementById('session-select').disabled = true;
+
+  const sKey = parseInt(sessionKey);
+  state.selectedSession = state.sessions.find(s => s.session_key === sKey);
+
+  // Reset local state selection
+  state.selectedDrivers.clear();
+
+  try {
+    if (Number.isNaN(sKey)) {
+      throw new Error("Invalid session key selected");
+    }
+
+    // Batch API calls to respect OpenF1's 3 requests/sec rate limit
+    const [driversRes, lapsRes] = await Promise.all([
+      fetchJSONSafely('drivers', { session_key: sKey }),
+      fetchJSONSafely('laps', { session_key: sKey })
+    ]);
+
+    await sleep(350); // Pause to stay under burst rate limits
+
+    let [stintsRes, pitsRes] = await Promise.all([
+      fetchJSONSafely('stints', { session_key: sKey }),
+      fetchJSONSafely('pit', { session_key: sKey })
+    ]);
+
+    // If another session load was triggered while we were fetching, discard this run
+    if (currentLoadId !== activeLoadId) {
+      return;
+    }
+
+    // 1. Process Drivers
+    // Sort drivers by broadcast name or acronym
+    state.drivers = driversRes.sort((a, b) => a.name_acronym.localeCompare(b.name_acronym));
+
+    // 2. Process Laps
+    // Fill in missing lap durations when sector durations exist (e.g. S1+S2+S3)
+    state.laps = lapsRes.map(l => {
+      let dur = l.lap_duration ? parseFloat(l.lap_duration) : null;
+      if (dur === null && l.duration_sector_1 && l.duration_sector_2 && l.duration_sector_3) {
+        dur = parseFloat((l.duration_sector_1 + l.duration_sector_2 + l.duration_sector_3).toFixed(3));
+      }
+      return {
+        ...l,
+        lap_duration: dur
+      };
+    });
+
+    // 3. Process Stints
+    state.stints = stintsRes;
+
+    // 4. Process Pit Stops
+    state.pitStops = pitsRes;
+
+    // Auto-select top 3 drivers on initial load to make chart interactive right away
+    if (state.drivers.length > 0) {
+      const defaultAcronyms = ['VER', 'HAM', 'LEC', 'NOR', 'ALO'];
+      let selectedCount = 0;
+
+      // Try to select drivers matching preferred acronyms first
+      state.drivers.forEach(d => {
+        if (defaultAcronyms.includes(d.name_acronym) && selectedCount < 4) {
+          state.selectedDrivers.add(d.driver_number);
+          selectedCount++;
+        }
+      });
+
+      // If we couldn't find any or not enough, select the first 3
+      if (state.selectedDrivers.size === 0) {
+        state.drivers.slice(0, 3).forEach(d => state.selectedDrivers.add(d.driver_number));
+      }
+    }
+
+    // Populate UI components
+    updateDriverListUI();
+    calculateAndRenderMetrics();
+    renderCharts();
+    renderSessionStandings();
+    renderActiveTabContent();
+
+    const meetingName = state.selectedSession.meeting_name || `${state.selectedSession.country_name} GP` || 'Unknown GP';
+    setStatus(`Loaded data for ${meetingName} - ${state.selectedSession.session_name}`);
+  } catch (error) {
+    console.error(error);
+    setStatus(`Error: ${error.message || 'Failed to load session data'}`);
+  } finally {
+    document.getElementById('year-select').disabled = false;
+    document.getElementById('meeting-select').disabled = false;
+    document.getElementById('session-select').disabled = false;
+  }
+}
+
+// Render Standings/Driver checkboxes in Sidebar dynamically based on active tab
+function updateDriverListUI() {
+  const container = document.getElementById('driver-list');
+  const titleEl = document.getElementById('sidebar-title');
+  const searchInput = document.getElementById('driver-search');
+  if (!container) return;
+
+  container.innerHTML = '';
+  const searchQuery = (searchInput?.value || '').toLowerCase();
+  const year = document.getElementById('year-select')?.value || '2024';
+
+  if (activeTabId === 'panel-drivers-champ') {
+    if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-trophy"></i> Drivers`;
+    if (searchInput) searchInput.placeholder = 'Search championship driver...';
+
+    const driversList = championshipCache[year]?.driversList || [];
+    if (driversList.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="position:relative; border:none; height:80px;">Loading standings...</div>`;
+      return;
+    }
+
+    if (state.selectedChampDrivers.size === 0) {
+      driversList.slice(0, 6).forEach(d => state.selectedChampDrivers.add(d.acronym));
+    }
+
+    const filtered = driversList.filter(d => {
+      return d.name.toLowerCase().includes(searchQuery) ||
+        d.acronym.toLowerCase().includes(searchQuery) ||
+        d.team.toLowerCase().includes(searchQuery);
+    });
+
+    filtered.forEach(d => {
+      const { number, color } = getDriverDetails(d.acronym, year, d.driver_number, d.colour ? `#${d.colour}` : '#777777');
+      const teamColor = color;
+      const isChecked = state.selectedChampDrivers.has(d.acronym);
+
+      const item = document.createElement('div');
+      item.className = `driver-item ${isChecked ? 'active' : ''}`;
+      item.style.setProperty('--team-color', teamColor);
+
+      item.innerHTML = `
+        <input type="checkbox" class="driver-checkbox" ${isChecked ? 'checked' : ''} style="--team-color: ${teamColor}">
+        <span class="driver-badge" style="--team-color: ${teamColor}; color: ${getContrastColor(teamColor)}">${number}</span>
+        <div class="driver-info">
+          <span class="driver-name">${d.name}</span>
+          <span class="driver-team driver-team-with-icon">
+            <span class="driver-team-logo driver-team-logo-sm" title="${d.team}">${getTeamLogoSvg(d.team, teamColor)}</span>
+            <span>${d.team}</span>
+          </span>
+        </div>
+        <span class="driver-num">${d.points} PTS</span>
+      `;
+
+      item.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          const checkbox = item.querySelector('.driver-checkbox');
+          checkbox.checked = !checkbox.checked;
+        }
+
+        if (state.selectedChampDrivers.has(d.acronym)) {
+          state.selectedChampDrivers.delete(d.acronym);
+          item.classList.remove('active');
+        } else {
+          state.selectedChampDrivers.add(d.acronym);
+          item.classList.add('active');
+        }
+
+        if (seasonStoryCache[year]) {
+          renderSeasonStoryCharts(seasonStoryCache[year]);
+        }
+      });
+
+      container.appendChild(item);
+    });
+    return;
+  }
+
+  if (activeTabId === 'panel-constructors-champ') {
+    if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-shield-halved"></i> Constructors`;
+    if (searchInput) searchInput.placeholder = 'Search constructor team...';
+
+    const constructorsList = championshipCache[year]?.constructorsList || [];
+    if (constructorsList.length === 0) {
+      container.innerHTML = `<div class="empty-state" style="position:relative; border:none; height:80px;">Loading standings...</div>`;
+      return;
+    }
+
+    if (state.selectedChampConstructors.size === 0) {
+      constructorsList.slice(0, 6).forEach(c => state.selectedChampConstructors.add(c.team));
+    }
+
+    const filtered = constructorsList.filter(c => {
+      return c.team.toLowerCase().includes(searchQuery);
+    });
+
+    filtered.forEach(c => {
+      const teamColor = `#${c.colour}`;
+      const isChecked = state.selectedChampConstructors.has(c.team);
+
+      const item = document.createElement('div');
+      item.className = `driver-item ${isChecked ? 'active' : ''}`;
+      item.style.setProperty('--team-color', teamColor);
+
+      item.innerHTML = `
+        <input type="checkbox" class="driver-checkbox" ${isChecked ? 'checked' : ''} style="--team-color: ${teamColor}">
+        <span class="driver-team-logo" title="${c.team}">${getTeamLogoSvg(c.team, teamColor)}</span>
+        <div class="driver-info">
+          <span class="driver-name">${c.team}</span>
+          <span class="driver-team">${c.wins} Wins</span>
+        </div>
+        <span class="driver-num">${c.points} PTS</span>
+      `;
+
+      item.addEventListener('click', (e) => {
+        if (e.target.tagName !== 'INPUT') {
+          const checkbox = item.querySelector('.driver-checkbox');
+          checkbox.checked = !checkbox.checked;
+        }
+
+        if (state.selectedChampConstructors.has(c.team)) {
+          state.selectedChampConstructors.delete(c.team);
+          item.classList.remove('active');
+        } else {
+          state.selectedChampConstructors.add(c.team);
+          item.classList.add('active');
+        }
+
+        if (seasonStoryCache[year]) {
+          renderSeasonStoryCharts(seasonStoryCache[year]);
+        }
+      });
+
+      container.appendChild(item);
+    });
+    return;
+  }
+
+  // Session Analytics tab (default session drivers)
+  if (titleEl) titleEl.innerHTML = `<i class="fa-solid fa-users"></i> Session Drivers`;
+  if (searchInput) searchInput.placeholder = 'Search driver or team...';
+
+  const filteredDrivers = state.drivers.filter(d => {
+    const fullName = d.full_name ? d.full_name.toLowerCase() : '';
+    const teamName = d.team_name ? d.team_name.toLowerCase() : '';
+    const friendlyTeam = getFriendlyTeamName(d.team_name).toLowerCase();
+    const acronym = d.name_acronym ? d.name_acronym.toLowerCase() : '';
+    return fullName.includes(searchQuery) || teamName.includes(searchQuery) || friendlyTeam.includes(searchQuery) || acronym.includes(searchQuery);
+  }).sort((a, b) => {
+    const teamA = getFriendlyTeamName(a.team_name);
+    const teamB = getFriendlyTeamName(b.team_name);
+    const teamCmp = teamA.localeCompare(teamB, undefined, { sensitivity: 'base' });
+    if (teamCmp !== 0) return teamCmp;
+    const nameA = a.full_name || a.broadcast_name || a.name_acronym || '';
+    const nameB = b.full_name || b.broadcast_name || b.name_acronym || '';
+    return nameA.localeCompare(nameB, undefined, { sensitivity: 'base' });
+  });
+
+  if (filteredDrivers.length === 0) {
+    container.innerHTML = `<div class="empty-state" style="position:relative; border:none; height:80px;">No drivers found</div>`;
+    return;
+  }
+
+  filteredDrivers.forEach(d => {
+    const { number, color } = getDriverDetails(d.name_acronym, year, d.driver_number, d.team_colour ? `#${d.team_colour}` : '#ffffff');
+    const teamColor = color;
+    const isChecked = state.selectedDrivers.has(d.driver_number);
+    const friendlyTeam = getFriendlyTeamName(d.team_name);
+
+    const item = document.createElement('div');
+    item.className = `driver-item ${isChecked ? 'active' : ''}`;
+    item.style.setProperty('--team-color', teamColor);
+
+    item.innerHTML = `
+      <input type="checkbox" class="driver-checkbox" ${isChecked ? 'checked' : ''} style="--team-color: ${teamColor}">
+      <span class="driver-badge" style="--team-color: ${teamColor}; color: ${getContrastColor(teamColor)}">${number}</span>
+      <div class="driver-info">
+        <span class="driver-name">${d.full_name || d.broadcast_name}</span>
+        <span class="driver-team">${friendlyTeam}</span>
+      </div>
+      <span class="driver-team-logo" title="${friendlyTeam}">${getTeamLogoSvg(friendlyTeam, teamColor)}</span>
+    `;
+
+    item.addEventListener('click', (e) => {
+      if (e.target.tagName !== 'INPUT') {
+        const checkbox = item.querySelector('.driver-checkbox');
+        checkbox.checked = !checkbox.checked;
+      }
+
+      if (state.selectedDrivers.has(d.driver_number)) {
+        state.selectedDrivers.delete(d.driver_number);
+        item.classList.remove('active');
+      } else {
+        state.selectedDrivers.add(d.driver_number);
+        item.classList.add('active');
+      }
+
+      renderCharts();
+    });
+
+    container.appendChild(item);
+  });
+}
+
+function handleDriverSearch() {
+  updateDriverListUI();
+}
+
+function handleToggleOutliers(e) {
+  state.capOutliers = !state.capOutliers;
+  e.target.classList.toggle('btn-active', state.capOutliers);
+  renderCharts();
+}
+
+// Check contrast for text visibility on team color background
+function getContrastColor(hexcolor) {
+  // If hex is invalid, default to black text
+  if (!hexcolor || hexcolor.length < 6) return '#000000';
+  const cleanHex = hexcolor.replace('#', '');
+  const r = parseInt(cleanHex.substr(0, 2), 16);
+  const g = parseInt(cleanHex.substr(2, 2), 16);
+  const b = parseInt(cleanHex.substr(4, 2), 16);
+  const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+  return (yiq >= 128) ? '#000000' : '#ffffff';
+}
+
+// Calculate Summary statistics
+function calculateAndRenderMetrics() {
+  // 1. Fastest Lap
+  const validLaps = state.laps.filter(l => l.lap_duration && l.lap_duration > 30); // ignore super short bugged laps
+  if (validLaps.length > 0) {
+    const fastestLapObj = validLaps.reduce((prev, curr) => (prev.lap_duration < curr.lap_duration) ? prev : curr);
+    const driver = state.drivers.find(d => d.driver_number === fastestLapObj.driver_number);
+    const driverName = driver ? driver.name_acronym : `#${fastestLapObj.driver_number}`;
+
+    document.getElementById('val-fastest-lap').textContent = formatLapTime(fastestLapObj.lap_duration);
+    document.getElementById('sub-fastest-lap').textContent = `Driver: ${driverName} (Lap ${fastestLapObj.lap_number})`;
+  } else {
+    document.getElementById('val-fastest-lap').textContent = '--:--.---';
+    document.getElementById('sub-fastest-lap').textContent = 'Driver: --';
+  }
+
+  // 2. Average Lap Time
+  if (validLaps.length > 0) {
+    const sum = validLaps.reduce((acc, curr) => acc + curr.lap_duration, 0);
+    const avg = sum / validLaps.length;
+    document.getElementById('val-avg-lap').textContent = formatLapTime(avg);
+    document.getElementById('sub-avg-lap').textContent = `Across ${validLaps.length} valid laps`;
+  } else {
+    document.getElementById('val-avg-lap').textContent = '--:--.---';
+    document.getElementById('sub-avg-lap').textContent = 'Session average';
+  }
+
+  // 3. Stints counts
+  const compounds = new Set(state.stints.map(s => s.compound).filter(Boolean));
+  document.getElementById('val-total-stints').textContent = state.stints.length.toString();
+  document.getElementById('sub-total-stints').textContent = `${compounds.size} compounds used: ${Array.from(compounds).join(', ')}`;
+
+  // 4. Pit stops count
+  document.getElementById('val-total-pits').textContent = state.pitStops.length.toString();
+  document.getElementById('sub-total-pits').textContent = `Pit stops recorded in session`;
+}
+
+// Master Render Charts function
+function renderCharts() {
+  renderPaceChart();
+  renderStintsChart();
+}
+
+// 1. Render Pace Comparison (Line Chart)
+function renderPaceChart() {
+  const ctx = document.getElementById('paceChart').getContext('2d');
+  const emptyState = document.getElementById('pace-empty-state');
+
+  if (state.selectedDrivers.size === 0) {
+    if (state.charts.pace) {
+      state.charts.pace.destroy();
+      state.charts.pace = null;
+    }
+    emptyState.classList.remove('hidden');
+    return;
+  }
+  emptyState.classList.add('hidden');
+
+  // Build chart datasets
+  const datasets = [];
+  let maxLap = 0;
+
+  // Group laps by driver number
+  const lapsByDriver = {};
+  state.selectedDrivers.forEach(driverNum => {
+    lapsByDriver[driverNum] = state.laps
+      .filter(l => l.driver_number === driverNum)
+      .sort((a, b) => a.lap_number - b.lap_number);
+
+    if (lapsByDriver[driverNum].length > 0) {
+      const driverMaxLap = lapsByDriver[driverNum][lapsByDriver[driverNum].length - 1].lap_number;
+      if (driverMaxLap > maxLap) maxLap = driverMaxLap;
+    }
+  });
+
+  // Create labels: Laps 1 to maxLap
+  const labels = Array.from({ length: maxLap }, (_, i) => i + 1);
+
+  const year = document.getElementById('year-select')?.value || '2024';
+
+  state.selectedDrivers.forEach(driverNum => {
+    const driver = state.drivers.find(d => d.driver_number === driverNum);
+    if (!driver) return;
+
+    const driverLaps = lapsByDriver[driverNum];
+    const { color } = getDriverDetails(driver.name_acronym, year, driver.driver_number, driver.team_colour ? `#${driver.team_colour}` : '#999999');
+    const teamColor = color;
+
+    // Calculate IQR & threshold for outlier capping (pit stops / safety cars)
+    // Exclude out-laps, pit-in laps, and sub-30s glitches
+    const times = driverLaps.map(l => l.lap_duration).filter(t => t !== null && t > 30);
+    times.sort((a, b) => a - b);
+    let outlierThreshold = Infinity;
+    if (times.length > 0) {
+      const q1 = times[Math.floor(times.length * 0.25)];
+      const med = times[Math.floor(times.length * 0.5)];
+      const q3 = times[Math.floor(times.length * 0.75)];
+      const iqr = q3 - q1;
+      // Industry-standard telemetry outlier fence: Q3 + 1.5*IQR or median * 1.15, whichever is higher
+      // to accommodate natural tire wear progression without chopping legitimate racing laps
+      outlierThreshold = Math.max(q3 + 1.5 * (iqr || (med * 0.05)), med * 1.15);
+    }
+
+    // Map data points
+    const dataPoints = labels.map(lapNum => {
+      const lap = driverLaps.find(l => l.lap_number === lapNum);
+      if (!lap || lap.lap_duration === null) return null;
+
+      const duration = lap.lap_duration;
+      // Cap outliers if active: pit stops, SC periods, or slow in-laps
+      // Lap 1 is a standing start lap; don't filter Lap 1 unless it is extreme (e.g. crash/pit)
+      if (state.capOutliers) {
+        if (lapNum === 1) {
+          const med = times.length > 0 ? times[Math.floor(times.length * 0.5)] : 90;
+          if (duration > med * 1.40) return null; // Only drop lap 1 if catastrophic incident occurred
+        } else if (duration > outlierThreshold) {
+          return null;
+        }
+      }
+      return duration;
+    });
+
+    datasets.push({
+      label: driver.name_acronym,
+      data: dataPoints,
+      borderColor: teamColor,
+      backgroundColor: teamColor + '10', // add transparency
+      borderWidth: 2,
+      tension: 0.1,
+      spanGaps: true, // skip missing data points smoothly
+      pointRadius: 1,
+      pointHoverRadius: 5
+    });
+  });
+
+  if (state.charts.pace) {
+    state.charts.pace.destroy();
+  }
+
+  state.charts.pace = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: datasets
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index',
+        intersect: false
+      },
+      plugins: {
+        legend: {
+          display: true,
+          position: 'top',
+          labels: {
+            color: '#9ca3af',
+            font: { family: 'Inter', size: 11, weight: 600 }
+          }
+        },
+        tooltip: {
+          backgroundColor: '#181c29',
+          titleColor: '#e10600',
+          bodyColor: '#f3f4f6',
+          borderColor: 'rgba(255,255,255,0.08)',
+          borderWidth: 1,
+          padding: 10,
+          titleFont: { family: 'Outfit', weight: 'bold' },
+          bodyFont: { family: 'Inter' },
+          callbacks: {
+            label: function (context) {
+              let label = context.dataset.label || '';
+              if (label) label += ': ';
+              if (context.parsed.y !== null) {
+                label += formatLapTime(context.parsed.y);
+              }
+              return label;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255, 255, 255, 0.03)' },
+          ticks: { color: '#9ca3af', font: { family: 'Inter' } },
+          title: { display: true, text: 'Lap Number', color: '#6b7280', font: { family: 'Inter', weight: 600 } }
+        },
+        y: {
+          grid: { color: 'rgba(255, 255, 255, 0.03)' },
+          ticks: {
+            color: '#9ca3af',
+            font: { family: 'Inter' },
+            callback: function (value) {
+              return formatLapTime(value).substring(0, 7); // truncate decimal ms for cleaner axis
+            }
+          },
+          title: { display: true, text: 'Lap Time', color: '#6b7280', font: { family: 'Inter', weight: 600 } }
+        }
+      }
+    }
+  });
+}
+
+// // 2. Render Stints & Strategy Timeline (Continuous Stacked Bar Chart)
+function renderStintsChart() {
+  const ctx = document.getElementById('stintsChart').getContext('2d');
+  const emptyState = document.getElementById('stints-empty-state');
+
+  if (state.selectedDrivers.size === 0) {
+    if (state.charts.stints) {
+      state.charts.stints.destroy();
+      state.charts.stints = null;
+    }
+    emptyState.classList.remove('hidden');
+    return;
+  }
+  emptyState.classList.add('hidden');
+
+  const year = document.getElementById('year-select')?.value || '2024';
+
+  // Find selected drivers ordered in same order as sidebar
+  const selectedDriverList = state.drivers.filter(d => state.selectedDrivers.has(d.driver_number));
+
+  // Generate dynamic labels containing both the driver number and acronym
+  const driverLabels = selectedDriverList.map(d => {
+    const { number } = getDriverDetails(d.name_acronym, year, d.driver_number);
+    return number ? `#${number} ${d.name_acronym}` : d.name_acronym;
+  });
+
+  // We represent stints by compounds: SOFT, MEDIUM, HARD, INTERMEDIATE, WET
+  const compoundsList = ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET'];
+
+  // Restructure datasets format using floating bar data format: { x: [start, end], y: 'Label' }
+  const formattedDatasets = compoundsList.map(comp => {
+    const dataPoints = [];
+
+    selectedDriverList.forEach(driver => {
+      const { number } = getDriverDetails(driver.name_acronym, year, driver.driver_number);
+      const label = number ? `#${number} ${driver.name_acronym}` : driver.name_acronym;
+
+      // Sort ALL driver stints first to know correct sequence indices, and consolidate
+      // identical compounds if consecutive without an actual pit stop or change
+      const rawStints = state.stints
+        .filter(s => s.driver_number === driver.driver_number)
+        .sort((a, b) => a.stint_number - b.stint_number);
+
+      const driverPits = (state.pitStops || []).filter(p => p.driver_number === driver.driver_number);
+
+      // Merge back-to-back same-compound stints if no pit stop occurred between them
+      const driverStints = [];
+      rawStints.forEach(stint => {
+        if (driverStints.length === 0) {
+          driverStints.push({ ...stint });
+        } else {
+          const prev = driverStints[driverStints.length - 1];
+          const sameComp = (prev.compound || '').toUpperCase() === (stint.compound || '').toUpperCase();
+          const hasPit = driverPits.some(p => p.lap_number >= prev.lap_start && p.lap_number <= (stint.lap_start || stint.lap_end));
+
+          if (sameComp && !hasPit) {
+            // Merge into single continuous stint
+            prev.lap_end = Math.max(prev.lap_end || 0, stint.lap_end || 0);
+          } else {
+            driverStints.push({ ...stint });
+          }
+        }
+      });
+
+      driverStints.forEach((stint, idx) => {
+        if ((stint.compound || 'UNKNOWN').toUpperCase() !== comp) return;
+
+        const start = stint.lap_start || 1;
+        let end;
+        if (idx < driverStints.length - 1) {
+          // Connect this stint's end directly to the start of the next stint so bars touch
+          end = driverStints[idx + 1].lap_start || stint.lap_end || start;
+        } else {
+          // Last stint of the session
+          end = stint.lap_end;
+          if (!end) {
+            const maxDriverLapObj = state.laps
+              .filter(l => l.driver_number === driver.driver_number)
+              .reduce((max, curr) => (curr.lap_number > max ? curr.lap_number : max), 1);
+            end = maxDriverLapObj;
+          }
+        }
+
+        dataPoints.push({
+          x: [start, end],
+          y: label
+        });
+      });
+    });
+
+    return {
+      label: comp.charAt(0) + comp.slice(1).toLowerCase(),
+      data: dataPoints,
+      backgroundColor: COMPOUND_COLORS[comp] || COMPOUND_COLORS['UNKNOWN'],
+      barPercentage: 0.85, // Makes the bar nice and thick
+      borderRadius: 4,
+      borderSkipped: false
+    };
+  });
+
+  // Filter out datasets that don't have any stints recorded to keep legend clean
+  const activeDatasets = formattedDatasets.filter(ds => ds.data.length > 0);
+
+  if (state.charts.stints) {
+    state.charts.stints.destroy();
+  }
+
+  state.charts.stints = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: driverLabels,
+      datasets: activeDatasets
+    },
+    options: {
+      indexAxis: 'y', // Makes the bar chart horizontal
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false // We use our own customized HTML legend
+        },
+        tooltip: {
+          backgroundColor: '#181c29',
+          titleColor: '#e10600',
+          bodyColor: '#f3f4f6',
+          borderColor: 'rgba(255,255,255,0.08)',
+          borderWidth: 1,
+          padding: 10,
+          titleFont: { family: 'Outfit', weight: 'bold' },
+          bodyFont: { family: 'Inter' },
+          callbacks: {
+            title: function (context) {
+              return `Driver: ${context[0].label}`;
+            },
+            label: function (context) {
+              const bounds = context.raw.x;
+              const compound = context.dataset.label;
+              const lapsNum = Math.max(1, bounds[1] - bounds[0]);
+              return `${compound} Stint: Laps ${bounds[0]} - ${bounds[1]} (~${lapsNum} laps)`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255, 255, 255, 0.03)' },
+          ticks: { color: '#9ca3af', font: { family: 'Inter' } },
+          title: { display: true, text: 'Lap Number', color: '#6b7280', font: { family: 'Inter', weight: 600 } },
+          suggestedMin: 1,
+          stacked: false // Value axis should NOT be stacked for absolute bounds
+        },
+        y: {
+          grid: { display: false },
+          ticks: { color: '#f3f4f6', font: { family: 'Outfit', weight: 700 } },
+          stacked: true // Category axis MUST be stacked to place all stints on the same line
+        }
+      }
+    }
+  });
+}
+
+/* =========================================
+   TAB NAVIGATION & CONTROLLERS
+========================================= */
+let activeTabId = 'panel-analytics';
+
+function setupTabListeners() {
+  const tabBtns = document.querySelectorAll('.nav-tab');
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-tab');
+      switchTab(targetId);
+    });
+  });
+}
+
+function switchTab(targetId) {
+  activeTabId = targetId;
+  const tabBtns = document.querySelectorAll('.nav-tab');
+  const panels = document.querySelectorAll('.tab-panel');
+
+  tabBtns.forEach(btn => {
+    if (btn.getAttribute('data-tab') === targetId) {
+      btn.classList.add('active');
+    } else {
+      btn.classList.remove('active');
+    }
+  });
+
+  panels.forEach(panel => {
+    if (panel.id === targetId) {
+      panel.classList.remove('hidden');
+    } else {
+      panel.classList.add('hidden');
+    }
+  });
+
+  renderActiveTabContent();
+}
+
+function renderActiveTabContent() {
+  updateDriverListUI();
+  if (activeTabId === 'panel-drivers-champ' || activeTabId === 'panel-constructors-champ') {
+    renderChampionshipStandings();
+  } else if (activeTabId === 'panel-lap-analytics') {
+    initLapAnalyticsUI();
+  }
+}
+
+/* =========================================
+   SESSION STANDINGS & RESULTS LEADERBOARD
+========================================= */
+async function renderSessionStandings() {
+  const tbody = document.getElementById('session-standings-body');
+  if (!state.selectedSession) {
+    tbody.innerHTML = '<tr><td colspan="7" class="loading-cell">No session selected</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = '<tr><td colspan="7" class="loading-cell">Loading session standings & classification...</td></tr>';
+
+  const sKey = state.selectedSession.session_key;
+  const isRace = state.selectedSession.session_name === 'Race';
+  const isSprint = state.selectedSession.session_name === 'Sprint';
+  const isPractice = (state.selectedSession.session_name || '').toLowerCase().includes('practice');
+  const now = new Date();
+  const isFinished = new Date(state.selectedSession.date_end) < now;
+
+  // Fetch position & interval data safely
+  const [positionsRes, intervalsRes] = await Promise.all([
+    fetchJSONSafely('position', { session_key: sKey }),
+    fetchJSONSafely('intervals', { session_key: sKey })
+  ]);
+
+  // Find overall fastest lap in session for purple highlight & extra point
+  let overallFastestLap = Infinity;
+  let overallFastestDriver = null;
+  state.laps.forEach(l => {
+    if (l.lap_duration && l.lap_duration > 30 && l.lap_duration < overallFastestLap) {
+      overallFastestLap = l.lap_duration;
+      overallFastestDriver = l.driver_number;
+    }
+  });
+
+  // Calculate stats per driver
+  const driverStats = state.drivers.map(d => {
+    // True Laps count
+    const allDLaps = state.laps.filter(l => l.driver_number === d.driver_number);
+    const lapsCount = allDLaps.length > 0 ? Math.max(...allDLaps.map(l => l.lap_number || 0)) : 0;
+
+    // Best Lap
+    const validLaps = allDLaps.filter(l => l.lap_duration && l.lap_duration > 30);
+    let bestLap = null;
+    if (validLaps.length > 0) {
+      bestLap = validLaps.reduce((min, curr) => (curr.lap_duration < min ? curr.lap_duration : min), Infinity);
+    }
+
+    // Find latest position
+    // For Practice sessions, rank strictly by best lap time rather than queue position
+    let pos = 99;
+    if (isPractice) {
+      pos = bestLap ? bestLap : 999;
+    } else {
+      const dPositions = positionsRes.filter(p => p.driver_number === d.driver_number);
+      if (dPositions.length > 0) {
+        dPositions.sort((a, b) => new Date(b.date) - new Date(a.date));
+        pos = dPositions[0].position;
+      } else {
+        // Fallback ranking by best lap time
+        pos = bestLap ? bestLap : 999;
+      }
+    }
+
+    // Find latest interval/gap
+    // For Practice sessions, intervals endpoint is often empty or unavailable, so we compute gap to fastest lap
+    let gapText = '--';
+    if (isPractice) {
+      if (bestLap && overallFastestLap && overallFastestLap !== Infinity) {
+        const diff = bestLap - overallFastestLap;
+        if (diff <= 0.0001) {
+          gapText = 'LEADER';
+        } else {
+          gapText = `+${diff.toFixed(3)}s`;
+        }
+      }
+    } else {
+      const dIntervals = intervalsRes.filter(i => i.driver_number === d.driver_number);
+      if (dIntervals.length > 0) {
+        dIntervals.sort((a, b) => new Date(b.date) - new Date(a.date));
+        const latestInt = dIntervals[0];
+        if (latestInt.gap_to_leader === null || latestInt.gap_to_leader === 0) {
+          gapText = pos === 1 ? 'LEADER' : '--';
+        } else if (typeof latestInt.gap_to_leader === 'string') {
+          gapText = latestInt.gap_to_leader;
+        } else {
+          gapText = `+${latestInt.gap_to_leader.toFixed(3)}s`;
+        }
+      } else if (pos === 1) {
+        gapText = 'LEADER';
+      }
+    }
+
+    return {
+      driver: d,
+      pos,
+      lapsCount,
+      bestLap,
+      gapText
+    };
+  });
+
+  // Sort drivers by official position (or fallback by best lap time)
+  driverStats.sort((a, b) => a.pos - b.pos);
+
+  // Preserve official finishing position when available
+  driverStats.forEach((item, idx) => {
+    item.displayPos = (item.pos <= 30) ? item.pos : (idx + 1);
+  });
+
+  // Calculate points
+  const racePointsTable = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+  const sprintPointsTable = [8, 7, 6, 5, 4, 3, 2, 1];
+
+  tbody.innerHTML = '';
+  driverStats.forEach(stat => {
+    const tr = document.createElement('tr');
+
+    // Position Badge
+    let badgeClass = 'pos-badge';
+    if (stat.displayPos === 1) badgeClass += ' gold';
+    else if (stat.displayPos === 2) badgeClass += ' silver';
+    else if (stat.displayPos === 3) badgeClass += ' bronze';
+
+    // Points calculation
+    let pointsHtml = '<span style="color:var(--color-text-muted)">--</span>';
+    if ((isRace || isSprint) && isFinished) {
+      let pts = 0;
+      const ptTable = isRace ? racePointsTable : sprintPointsTable;
+      if (stat.displayPos <= ptTable.length) {
+        pts = ptTable[stat.displayPos - 1];
+      }
+      if (isRace && stat.displayPos <= 10 && stat.driver.driver_number === overallFastestDriver) {
+        pts += 1;
+      }
+      if (pts > 0) {
+        pointsHtml = `<span class="points-pill">+${pts} PTS</span>`;
+      } else {
+        pointsHtml = `<span style="color:var(--color-text-muted)">0</span>`;
+      }
+    }
+
+    // Best Lap formatting with purple highlight
+    let bestLapHtml = stat.bestLap ? formatLapTime(stat.bestLap) : '--:--.---';
+    if (stat.driver.driver_number === overallFastestDriver && stat.bestLap) {
+      bestLapHtml = `<span style="color:#a855f7;font-weight:700;"><i class="fa-solid fa-bolt"></i> ${bestLapHtml}</span>`;
+    }
+
+    // Fetch year-tied driver details
+    const year = document.getElementById('year-select')?.value || '2024';
+    const acronym = stat.driver.name_acronym;
+    const { number, color } = getDriverDetails(acronym, year, stat.driver.driver_number, stat.driver.team_colour ? `#${stat.driver.team_colour}` : '#777777');
+    const friendlyTeam = getFriendlyTeamName(stat.driver.team_name);
+
+    // Gap Pill
+    const gapClass = stat.gapText === 'LEADER' ? 'gap-pill' : 'gap-pill';
+
+    tr.innerHTML = `
+      <td><span class="${badgeClass}">${stat.displayPos}</span></td>
+      <td>
+        <div class="driver-cell">
+          <span class="driver-badge" style="--team-color: ${color}; color: ${getContrastColor(color)}; margin-right: 8px;">${number}</span>
+          <div>
+            <div class="driver-name-cell">${stat.driver.full_name || stat.driver.name_acronym}</div>
+            <div class="driver-num-cell">${friendlyTeam}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div class="team-cell">
+          <span class="driver-team-logo table-team-logo" title="${friendlyTeam}">${getTeamLogoSvg(friendlyTeam, color)}</span>
+          <span>${friendlyTeam}</span>
+        </div>
+      </td>
+      <td>${stat.lapsCount}</td>
+      <td>${bestLapHtml}</td>
+      <td><span class="${gapClass}">${stat.gapText}</span></td>
+      <td>${pointsHtml}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+/* =========================================
+   JOLPI ERGAST INSTANT STANDINGS & STORY
+========================================= */
+async function loadSeasonStandingsFromErgast(year) {
+  try {
+    const [driversRes, constructorsRes] = await Promise.all([
+      fetch(`${JOLPI_BASE}/${year}/driverStandings.json`),
+      fetch(`${JOLPI_BASE}/${year}/constructorStandings.json`)
+    ]);
+
+    if (!driversRes.ok || !constructorsRes.ok) return null;
+
+    const driversJson = await driversRes.json();
+    const constructorsJson = await constructorsRes.json();
+
+    const dStandings = driversJson.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings || [];
+    const cStandings = constructorsJson.MRData?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || [];
+
+    if (dStandings.length === 0) return null;
+
+    const driversList = dStandings.map(item => {
+      const d = item.Driver;
+      const c = item.Constructors?.[0] || {};
+      const teamName = getFriendlyTeamName(c.name);
+      const colour = TEAM_HEX_MAP[teamName] || '777777';
+      return {
+        driver_number: d.permanentNumber || '--',
+        name: `${d.givenName} ${d.familyName}`,
+        acronym: d.code || d.familyName.substring(0, 3).toUpperCase(),
+        team: teamName,
+        colour,
+        points: parseFloat(item.points) || 0,
+        wins: parseInt(item.wins) || 0,
+        podiums: 0
+      };
+    });
+
+    const constructorsList = cStandings.map(item => {
+      const c = item.Constructor;
+      const teamName = getFriendlyTeamName(c.name);
+      const colour = TEAM_HEX_MAP[teamName] || '777777';
+      return {
+        team: teamName,
+        colour,
+        points: parseFloat(item.points) || 0,
+        wins: parseInt(item.wins) || 0,
+        podiums: 0
+      };
+    });
+
+    return { driversList, constructorsList };
+  } catch (err) {
+    console.warn(`Ergast API not available for ${year}:`, err);
+    return null;
+  }
+}
+
+async function loadSeasonStoryFromErgast(year) {
+  try {
+    const offsets = [0, 100, 200, 300, 400, 500];
+    const pages = await Promise.all([
+      ...offsets.map(off => fetch(`${JOLPI_BASE}/${year}/results.json?limit=100&offset=${off}`).then(r => r.json()).catch(() => null)),
+      fetch(`${JOLPI_BASE}/${year}/sprint.json?limit=100&offset=0`).then(r => r.json()).catch(() => null),
+      fetch(`${JOLPI_BASE}/${year}/sprint.json?limit=100&offset=100`).then(r => r.json()).catch(() => null)
+    ]);
+
+    const allRoundsMap = {};
+    pages.slice(0, offsets.length).forEach(page => {
+      const races = page?.MRData?.RaceTable?.Races || [];
+      races.forEach(r => {
+        const roundNum = parseInt(r.round);
+        if (!allRoundsMap[roundNum]) {
+          allRoundsMap[roundNum] = { round: roundNum, raceName: r.raceName.replace('Grand Prix', 'GP'), results: [], sprintResults: [] };
+        }
+        allRoundsMap[roundNum].results.push(...r.Results);
+      });
+    });
+
+    const sprintPages = pages.slice(offsets.length);
+    sprintPages.forEach(sprintPage => {
+      const sprintRaces = sprintPage?.MRData?.RaceTable?.Races || [];
+      sprintRaces.forEach(r => {
+        const roundNum = parseInt(r.round);
+        if (allRoundsMap[roundNum]) {
+          allRoundsMap[roundNum].sprintResults.push(...r.SprintResults);
+        }
+      });
+    });
+
+    const rounds = Object.values(allRoundsMap).sort((a, b) => a.round - b.round);
+    if (rounds.length === 0) return null;
+
+    const roundLabels = [];
+    const driverTotals = {}; // code -> cumulative
+    const constructorTotals = {}; // team -> cumulative
+    const driverPodiums = {}; // code -> count
+    const constructorPodiums = {}; // team -> count
+    const driverInfoMap = {};
+    const constructorInfoMap = {};
+
+    rounds.forEach(rnd => {
+      roundLabels.push(`R${rnd.round} ${rnd.raceName}`);
+
+      rnd.sprintResults.forEach(res => {
+        const code = res.Driver.code || res.Driver.familyName.substring(0, 3).toUpperCase();
+        const team = getFriendlyTeamName(res.Constructor.name);
+        const pts = parseFloat(res.points) || 0;
+        driverTotals[code] = (driverTotals[code] || 0) + pts;
+        constructorTotals[team] = (constructorTotals[team] || 0) + pts;
+      });
+
+      rnd.results.forEach(res => {
+        const code = res.Driver.code || res.Driver.familyName.substring(0, 3).toUpperCase();
+        const team = getFriendlyTeamName(res.Constructor.name);
+        const pts = parseFloat(res.points) || 0;
+        const pos = parseInt(res.position);
+        const colour = TEAM_HEX_MAP[team] || '777777';
+
+        driverTotals[code] = (driverTotals[code] || 0) + pts;
+        constructorTotals[team] = (constructorTotals[team] || 0) + pts;
+
+        if (pos <= 3) {
+          driverPodiums[code] = (driverPodiums[code] || 0) + 1;
+          constructorPodiums[team] = (constructorPodiums[team] || 0) + 1;
+        }
+
+        if (!driverInfoMap[code]) {
+          driverInfoMap[code] = { name: `${res.Driver.givenName} ${res.Driver.familyName}`, code, team, colour, progression: [] };
+        }
+        if (!constructorInfoMap[team]) {
+          constructorInfoMap[team] = { team, colour, progression: [] };
+        }
+      });
+
+      Object.keys(driverInfoMap).forEach(code => {
+        driverInfoMap[code].progression.push(driverTotals[code] || 0);
+      });
+      Object.keys(constructorInfoMap).forEach(team => {
+        constructorInfoMap[team].progression.push(constructorTotals[team] || 0);
+      });
+    });
+
+    return {
+      labels: roundLabels,
+      drivers: Object.values(driverInfoMap).sort((a, b) => (b.progression[b.progression.length - 1] || 0) - (a.progression[a.progression.length - 1] || 0)),
+      constructors: Object.values(constructorInfoMap).sort((a, b) => (b.progression[b.progression.length - 1] || 0) - (a.progression[a.progression.length - 1] || 0)),
+      driverPodiums,
+      constructorPodiums
+    };
+  } catch (err) {
+    console.warn(`Error loading season story for ${year}:`, err);
+    return null;
+  }
+}
+
+function renderSeasonStoryCharts(storyData) {
+  if (!storyData) return;
+
+  const dCanvas = document.getElementById('driversSeasonStoryChart');
+  const cCanvas = document.getElementById('constructorsSeasonStoryChart');
+  const year = document.getElementById('year-select')?.value || '2024';
+
+  if (driversStoryChartInstance) driversStoryChartInstance.destroy();
+  if (constructorsStoryChartInstance) constructorsStoryChartInstance.destroy();
+
+  // Drivers Progression (filter by selected sidebar drivers, or top 6 if empty)
+  let driversToShow = storyData.drivers;
+  if (state.selectedChampDrivers && state.selectedChampDrivers.size > 0) {
+    driversToShow = storyData.drivers.filter(d => state.selectedChampDrivers.has(d.code));
+  } else {
+    driversToShow = storyData.drivers.slice(0, 6);
+  }
+
+  const driverDatasets = driversToShow.map(d => {
+    const { color } = getDriverDetails(d.code, year, '', `#${d.colour}`);
+    return {
+      label: `${d.code} (${d.team})`,
+      data: d.progression,
+      borderColor: color,
+      backgroundColor: color + '20',
+      borderWidth: 3,
+      tension: 0.3,
+      pointRadius: 4,
+      pointHoverRadius: 6
+    };
+  });
+
+  if (dCanvas) {
+    driversStoryChartInstance = new Chart(dCanvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: storyData.labels,
+        datasets: driverDatasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: { color: '#e2e8f0', font: { family: 'Outfit', weight: 600 } }
+          },
+          tooltip: {
+            mode: 'index',
+            intersect: false
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255,255,255,0.06)' },
+            ticks: { color: '#94a3b8', maxRotation: 45, minRotation: 45 }
+          },
+          y: {
+            grid: { color: 'rgba(255,255,255,0.06)' },
+            ticks: { color: '#94a3b8' },
+            title: { display: true, text: 'Cumulative Championship Points', color: '#94a3b8' }
+          }
+        }
+      }
+    });
+  }
+
+  // Constructors Progression (filter by selected sidebar constructors, or top 6 if empty)
+  let constructorsToShow = storyData.constructors;
+  if (state.selectedChampConstructors && state.selectedChampConstructors.size > 0) {
+    constructorsToShow = storyData.constructors.filter(c => state.selectedChampConstructors.has(c.team));
+  } else {
+    constructorsToShow = storyData.constructors.slice(0, 6);
+  }
+
+  const constructorDatasets = constructorsToShow.map(c => ({
+    label: c.team,
+    data: c.progression,
+    borderColor: `#${c.colour}`,
+    backgroundColor: `#${c.colour}20`,
+    borderWidth: 3,
+    tension: 0.3,
+    pointRadius: 4,
+    pointHoverRadius: 6
+  }));
+
+  if (cCanvas) {
+    constructorsStoryChartInstance = new Chart(cCanvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: storyData.labels,
+        datasets: constructorDatasets
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: 'top',
+            labels: { color: '#e2e8f0', font: { family: 'Outfit', weight: 600 } }
+          },
+          tooltip: {
+            mode: 'index',
+            intersect: false
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: 'rgba(255,255,255,0.06)' },
+            ticks: { color: '#94a3b8', maxRotation: 45, minRotation: 45 }
+          },
+          y: {
+            grid: { color: 'rgba(255,255,255,0.06)' },
+            ticks: { color: '#94a3b8' },
+            title: { display: true, text: 'Cumulative Constructor Points', color: '#94a3b8' }
+          }
+        }
+      }
+    });
+  }
+}
+
+async function preloadLast3Seasons() {
+  const yearsToPreload = ['2025', '2024', '2023'];
+  for (const y of yearsToPreload) {
+    if (!championshipCache[y]) {
+      const [standingsData, storyData] = await Promise.all([
+        loadSeasonStandingsFromErgast(y),
+        loadSeasonStoryFromErgast(y)
+      ]);
+      if (standingsData && storyData) {
+        standingsData.driversList.forEach(d => {
+          d.podiums = storyData.driverPodiums[d.acronym] || 0;
+        });
+        standingsData.constructorsList.forEach(c => {
+          c.podiums = storyData.constructorPodiums[c.team] || 0;
+        });
+        championshipCache[y] = standingsData;
+        seasonStoryCache[y] = storyData;
+      }
+    }
+  }
+}
+
+/* =========================================
+   CHAMPIONSHIP STANDINGS & STORY ENGINE
+========================================= */
+async function renderChampionshipStandings() {
+  const driversBody = document.getElementById('drivers-champ-body');
+  const constructorsBody = document.getElementById('constructors-champ-body');
+  const year = document.getElementById('year-select').value;
+
+  // Check fast caches first
+  if (championshipCache[year] && seasonStoryCache[year]) {
+    populateChampionshipTables(championshipCache[year]);
+    updateDriverListUI();
+    renderSeasonStoryCharts(seasonStoryCache[year]);
+    return;
+  }
+
+  setStatus(`Loading instant official ${year} championship standings & season story...`, true);
+
+  const [standingsData, storyData] = await Promise.all([
+    loadSeasonStandingsFromErgast(year),
+    loadSeasonStoryFromErgast(year)
+  ]);
+
+  if (standingsData) {
+    if (storyData) {
+      standingsData.driversList.forEach(d => {
+        d.podiums = storyData.driverPodiums[d.acronym] || 0;
+      });
+      standingsData.constructorsList.forEach(c => {
+        c.podiums = storyData.constructorPodiums[c.team] || 0;
+      });
+    }
+    championshipCache[year] = standingsData;
+    populateChampionshipTables(standingsData);
+    updateDriverListUI();
+  } else {
+    driversBody.innerHTML = `<tr><td colspan="6" class="loading-cell">No completed championship standings available yet for ${year}</td></tr>`;
+    constructorsBody.innerHTML = `<tr><td colspan="5" class="loading-cell">No completed championship standings available yet for ${year}</td></tr>`;
+  }
+
+  if (storyData) {
+    seasonStoryCache[year] = storyData;
+    renderSeasonStoryCharts(storyData);
+  }
+
+  setStatus(`Loaded official ${year} championship standings & progression`, false);
+}
+
+function populateChampionshipTables({ driversList, constructorsList }) {
+  const driversBody = document.getElementById('drivers-champ-body');
+  const constructorsBody = document.getElementById('constructors-champ-body');
+  const year = document.getElementById('year-select')?.value || '2024';
+
+  // Populate Drivers Table
+  driversBody.innerHTML = '';
+  driversList.forEach((d, index) => {
+    const rank = index + 1;
+    let badgeClass = 'pos-badge';
+    if (rank === 1) badgeClass += ' gold';
+    else if (rank === 2) badgeClass += ' silver';
+    else if (rank === 3) badgeClass += ' bronze';
+
+    const { number, color } = getDriverDetails(d.acronym, year, d.driver_number, d.colour ? `#${d.colour}` : '#777777');
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="${badgeClass}">${rank}</span></td>
+      <td>
+        <div class="driver-cell">
+          <span class="driver-badge" style="--team-color: ${color}; color: ${getContrastColor(color)}; margin-right: 8px;">${number}</span>
+          <div>
+            <div class="driver-name-cell">${d.name}</div>
+            <div class="driver-num-cell">${d.team}</div>
+          </div>
+        </div>
+      </td>
+      <td>
+        <div class="team-cell">
+          <span class="driver-team-logo table-team-logo" title="${d.team}">${getTeamLogoSvg(d.team, color)}</span>
+          <span>${d.team}</span>
+        </div>
+      </td>
+      <td>${d.wins}</td>
+      <td>${d.podiums || 0}</td>
+      <td><span class="points-pill">${d.points} PTS</span></td>
+    `;
+    driversBody.appendChild(tr);
+  });
+
+  // Populate Constructors Table
+  constructorsBody.innerHTML = '';
+  constructorsList.forEach((c, index) => {
+    const rank = index + 1;
+    let badgeClass = 'pos-badge';
+    if (rank === 1) badgeClass += ' gold';
+    else if (rank === 2) badgeClass += ' silver';
+    else if (rank === 3) badgeClass += ' bronze';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="${badgeClass}">${rank}</span></td>
+      <td>
+        <div class="driver-cell">
+          <div class="team-indicator" style="background-color: #${c.colour}"></div>
+          <span class="driver-team-logo table-team-logo" title="${c.team}">${getTeamLogoSvg(c.team, `#${c.colour}`)}</span>
+          <div class="driver-name-cell">${c.team}</div>
+        </div>
+      </td>
+      <td>${c.wins}</td>
+      <td>${c.podiums || 0}</td>
+      <td><span class="points-pill">${c.points} PTS</span></td>
+    `;
+    constructorsBody.appendChild(tr);
+  });
+}
+
+/* =========================================
+   LAP ANALYTICS TAB ENGINE & TELEMETRY
+========================================= */
+
+function getLapCompound(lap) {
+  if (!lap || !lap.lap_number || !state.stints || state.stints.length === 0) return 'UNKNOWN';
+  const driverStints = state.stints.filter(s => s.driver_number === lap.driver_number);
+  const matchingStint = driverStints.find(s => {
+    const start = s.lap_start || 1;
+    const end = s.lap_end || 999;
+    return lap.lap_number >= start && lap.lap_number <= end;
+  });
+  return matchingStint ? (matchingStint.compound || 'UNKNOWN').toUpperCase() : 'UNKNOWN';
+}
+
+function formatLapTimeDisplay(secs) {
+  if (!secs || Number.isNaN(secs) || secs <= 0) return '--:--.---';
+  const mins = Math.floor(secs / 60);
+  const remSecs = (secs % 60).toFixed(3).padStart(6, '0');
+  return mins > 0 ? `${mins}:${remSecs}` : `${remSecs}s`;
+}
+
+function formatSectorDisplay(secs) {
+  if (!secs || Number.isNaN(secs) || secs <= 0) return '--.---s';
+  return `${Number(secs).toFixed(3)}s`;
+}
+
+function formatDeltaDisplay(deltaSecs) {
+  if (deltaSecs === null || deltaSecs === undefined || Number.isNaN(deltaSecs)) return '--';
+  const sign = deltaSecs > 0 ? '+' : '';
+  return `${sign}${Number(deltaSecs).toFixed(3)}s`;
+}
+
+function getDriverLapStats(driverNum, mode, tireFilter) {
+  if (!driverNum || !state.laps || state.laps.length === 0) {
+    return { valid: false };
+  }
+  const num = Number(driverNum);
+  const driverLaps = state.laps.filter(l => {
+    if (Number(l.driver_number) !== num) return false;
+    if (!l.lap_duration || l.lap_duration <= 30) return false;
+    if (tireFilter && tireFilter !== 'ALL') {
+      const comp = getLapCompound(l);
+      if (comp !== tireFilter) return false;
+    }
+    return true;
+  });
+
+  if (driverLaps.length === 0) {
+    return { valid: false };
+  }
+
+  if (mode === 'FASTEST') {
+    let bestLap = driverLaps[0];
+    driverLaps.forEach(l => {
+      if (l.lap_duration < bestLap.lap_duration) bestLap = l;
+    });
+    return {
+      valid: true,
+      driverNum: num,
+      mode,
+      tire: tireFilter,
+      lapTime: bestLap.lap_duration,
+      s1: bestLap.duration_sector_1 || null,
+      s2: bestLap.duration_sector_2 || null,
+      s3: bestLap.duration_sector_3 || null,
+      lapNumber: bestLap.lap_number,
+      dateStart: bestLap.date_start,
+      lapCount: driverLaps.length
+    };
+  } else {
+    // AVERAGE mode
+    let totalTime = 0, countTime = 0;
+    let totalS1 = 0, countS1 = 0;
+    let totalS2 = 0, countS2 = 0;
+    let totalS3 = 0, countS3 = 0;
+
+    let repLap = driverLaps[0];
+    driverLaps.forEach(l => {
+      totalTime += l.lap_duration;
+      countTime++;
+      if (l.duration_sector_1 > 0) { totalS1 += l.duration_sector_1; countS1++; }
+      if (l.duration_sector_2 > 0) { totalS2 += l.duration_sector_2; countS2++; }
+      if (l.duration_sector_3 > 0) { totalS3 += l.duration_sector_3; countS3++; }
+      if (l.lap_duration < repLap.lap_duration) repLap = l;
+    });
+
+    return {
+      valid: true,
+      driverNum: num,
+      mode,
+      tire: tireFilter,
+      lapTime: countTime > 0 ? totalTime / countTime : null,
+      s1: countS1 > 0 ? totalS1 / countS1 : null,
+      s2: countS2 > 0 ? totalS2 / countS2 : null,
+      s3: countS3 > 0 ? totalS3 / countS3 : null,
+      lapNumber: repLap ? repLap.lap_number : null,
+      dateStart: repLap ? repLap.date_start : null,
+      repLapDuration: repLap ? repLap.lap_duration : null,
+      lapCount: countTime
+    };
+  }
+}
+
+function initLapAnalyticsUI() {
+  const selectA = document.getElementById('lap-driver-a');
+  const selectB = document.getElementById('lap-driver-b');
+  if (!selectA || !selectB) return;
+
+  // Populate driver selectors
+  const currentValA = selectA.value || lapAnalyticsState.driverA;
+  const currentValB = selectB.value || lapAnalyticsState.driverB;
+
+  selectA.innerHTML = '<option value="">Select Driver A...</option>';
+  selectB.innerHTML = '<option value="">Select Driver B...</option>';
+
+  const currentYear = document.getElementById('year-select')?.value || DEFAULT_YEAR;
+  state.drivers.forEach(d => {
+    const details = getDriverDetails(d.name_acronym, currentYear, d.driver_number);
+    const teamName = getFriendlyTeamName(details.team || d.team_name);
+    const label = details.number ? `#${details.number} ${d.name_acronym} (${teamName})` : `${d.name_acronym} (${teamName})`;
+    const optA = document.createElement('option');
+    optA.value = d.driver_number;
+    optA.textContent = label;
+    selectA.appendChild(optA);
+
+    const optB = document.createElement('option');
+    optB.value = d.driver_number;
+    optB.textContent = label;
+    selectB.appendChild(optB);
+  });
+
+  // Default auto-selection if none selected
+  if (state.drivers.length >= 2) {
+    if (!currentValA || !state.drivers.some(d => String(d.driver_number) === String(currentValA))) {
+      selectA.value = state.drivers[0].driver_number;
+      lapAnalyticsState.driverA = state.drivers[0].driver_number;
+    } else {
+      selectA.value = currentValA;
+      lapAnalyticsState.driverA = currentValA;
+    }
+
+    if (!currentValB || !state.drivers.some(d => String(d.driver_number) === String(currentValB))) {
+      selectB.value = state.drivers[1].driver_number;
+      lapAnalyticsState.driverB = state.drivers[1].driver_number;
+    } else {
+      selectB.value = currentValB;
+      lapAnalyticsState.driverB = currentValB;
+    }
+  }
+
+  if (!lapAnalyticsState.initialized) {
+    lapAnalyticsState.initialized = true;
+
+    ['lap-driver-a', 'lap-mode-a', 'lap-tire-a', 'lap-driver-b', 'lap-mode-b', 'lap-tire-b'].forEach(id => {
+      document.getElementById(id)?.addEventListener('change', () => {
+        updateLapAnalyticsUI();
+      });
+    });
+
+    document.getElementById('track-fullscreen-btn')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
+      const card = document.getElementById('track-overlay-card');
+      if (card) {
+        card.classList.toggle('fullscreen-track');
+        const isFull = card.classList.contains('fullscreen-track');
+        btn.innerHTML = isFull
+          ? '<i class="fa-solid fa-compress"></i> Exit Fullscreen'
+          : '<i class="fa-solid fa-expand"></i> Fullscreen';
+
+        // Redraw canvas locally to adapt to the new size without network requests
+        if (lapAnimation.pointsA.length > 0) {
+          setTimeout(() => {
+            drawTrackOverlayCanvas(
+              lapAnimation.canvas,
+              lapAnimation.pointsA,
+              lapAnimation.pointsB,
+              lapAnimation.colorA,
+              lapAnimation.colorB,
+              lapAnimation.currentTime || null
+            );
+          }, 50); // slight timeout to let DOM render styles
+        }
+      }
+    });
+
+    document.getElementById('track-play-btn')?.addEventListener('click', () => {
+      toggleLapAnimation();
+    });
+
+    document.getElementById('track-anim-slider')?.addEventListener('input', (e) => {
+      scrubLapAnimation(parseFloat(e.target.value));
+    });
+
+    document.getElementById('track-reset-zoom-btn')?.addEventListener('click', () => {
+      trackZoom = 1.0;
+      trackPanX = 0;
+      trackPanY = 0;
+      updateLapAnalyticsUI();
+    });
+
+    document.getElementById('track-sector-range')?.addEventListener('change', () => {
+      stopLapAnimation();
+      const { startTime, endTime } = getSectorLimits();
+      lapAnimation.currentTime = startTime;
+      const timerText = document.getElementById('track-anim-time');
+      if (timerText) {
+        timerText.textContent = `${lapAnimation.currentTime.toFixed(2)}s / ${endTime.toFixed(2)}s`;
+      }
+      const slider = document.getElementById('track-anim-slider');
+      if (slider) {
+        slider.value = 0;
+      }
+      if (lapAnimation.canvas && lapAnimation.pointsA.length > 0) {
+        drawTrackOverlayCanvas(
+          lapAnimation.canvas,
+          lapAnimation.pointsA,
+          lapAnimation.pointsB,
+          lapAnimation.colorA,
+          lapAnimation.colorB,
+          lapAnimation.currentTime
+        );
+      }
+    });
+
+    // Zoom/Pan events on the canvas
+    const canvas = document.getElementById('trackOverlayCanvas');
+    if (canvas) {
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const zoomFactor = 1.15;
+        if (e.deltaY < 0) {
+          trackZoom = Math.min(25, trackZoom * zoomFactor);
+        } else {
+          trackZoom = Math.max(1.0, trackZoom / zoomFactor);
+        }
+        if (trackZoom === 1.0) {
+          trackPanX = 0;
+          trackPanY = 0;
+        }
+        if (lapAnimation.pointsA.length > 0) {
+          drawTrackOverlayCanvas(
+            lapAnimation.canvas,
+            lapAnimation.pointsA,
+            lapAnimation.pointsB,
+            lapAnimation.colorA,
+            lapAnimation.colorB,
+            lapAnimation.currentTime || null
+          );
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('mousedown', (e) => {
+        isPanningTrack = true;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+        canvas.style.cursor = 'grabbing';
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!isPanningTrack) return;
+        const dx = e.clientX - panStartX;
+        const dy = e.clientY - panStartY;
+        trackPanX += dx;
+        trackPanY += dy;
+        panStartX = e.clientX;
+        panStartY = e.clientY;
+
+        if (lapAnimation.pointsA.length > 0) {
+          drawTrackOverlayCanvas(
+            lapAnimation.canvas,
+            lapAnimation.pointsA,
+            lapAnimation.pointsB,
+            lapAnimation.colorA,
+            lapAnimation.colorB,
+            lapAnimation.currentTime || null
+          );
+        }
+      });
+
+      window.addEventListener('mouseup', () => {
+        if (isPanningTrack) {
+          isPanningTrack = false;
+          canvas.style.cursor = 'grab';
+        }
+      });
+    }
+  }
+
+  updateLapAnalyticsUI();
+}
+
+function updateLapAnalyticsUI() {
+  stopLapAnimation();
+  const driverAVal = document.getElementById('lap-driver-a')?.value;
+  const modeAVal = document.getElementById('lap-mode-a')?.value || 'FASTEST';
+  const tireAVal = document.getElementById('lap-tire-a')?.value || 'ALL';
+
+  const driverBVal = document.getElementById('lap-driver-b')?.value;
+  const modeBVal = document.getElementById('lap-mode-b')?.value || 'AVERAGE';
+  const tireBVal = document.getElementById('lap-tire-b')?.value || 'ALL';
+
+  lapAnalyticsState.driverA = driverAVal;
+  lapAnalyticsState.modeA = modeAVal;
+  lapAnalyticsState.tireA = tireAVal;
+  lapAnalyticsState.driverB = driverBVal;
+  lapAnalyticsState.modeB = modeBVal;
+  lapAnalyticsState.tireB = tireBVal;
+
+  const currentYear = document.getElementById('year-select')?.value || DEFAULT_YEAR;
+
+  const driverAObj = state.drivers.find(d => String(d.driver_number) === String(driverAVal));
+  const driverBObj = state.drivers.find(d => String(d.driver_number) === String(driverBVal));
+
+  const detailsA = driverAObj ? getDriverDetails(driverAObj.name_acronym, currentYear, driverAObj.driver_number) : null;
+  const detailsB = driverBObj ? getDriverDetails(driverBObj.name_acronym, currentYear, driverBObj.driver_number) : null;
+
+  // Update badges
+  const badgeAEl = document.getElementById('lap-badge-a');
+  if (badgeAEl && driverAObj && detailsA) {
+    badgeAEl.textContent = detailsA.number ? `#${detailsA.number} ${driverAObj.name_acronym}` : driverAObj.name_acronym;
+    badgeAEl.style.backgroundColor = detailsA.color;
+  }
+  const badgeBEl = document.getElementById('lap-badge-b');
+  if (badgeBEl && driverBObj && detailsB) {
+    badgeBEl.textContent = detailsB.number ? `#${detailsB.number} ${driverBObj.name_acronym}` : driverBObj.name_acronym;
+    badgeBEl.style.backgroundColor = detailsB.color;
+  }
+
+  const statsA = getDriverLapStats(driverAVal, modeAVal, tireAVal);
+  const statsB = getDriverLapStats(driverBVal, modeBVal, tireBVal);
+
+  // Update Summary Previews
+  const sumAEl = document.getElementById('lap-summary-a');
+  if (sumAEl) {
+    if (statsA.valid) {
+      const meta = statsA.mode === 'FASTEST'
+        ? `Lap ${statsA.lapNumber} (${statsA.tire === 'ALL' ? 'Best' : statsA.tire})`
+        : `Avg of ${statsA.lapCount} laps (${statsA.tire === 'ALL' ? 'All Tires' : statsA.tire})`;
+      sumAEl.innerHTML = `
+        <span class="lap-time-value">${formatLapTimeDisplay(statsA.lapTime)}</span>
+        <span class="lap-meta-info">${meta}</span>
+      `;
+    } else {
+      sumAEl.innerHTML = `
+        <span class="lap-time-value">--:--.---</span>
+        <span class="lap-meta-info">No laps matching filter</span>
+      `;
+    }
+  }
+
+  const sumBEl = document.getElementById('lap-summary-b');
+  if (sumBEl) {
+    if (statsB.valid) {
+      const meta = statsB.mode === 'FASTEST'
+        ? `Lap ${statsB.lapNumber} (${statsB.tire === 'ALL' ? 'Best' : statsB.tire})`
+        : `Avg of ${statsB.lapCount} laps (${statsB.tire === 'ALL' ? 'All Tires' : statsB.tire})`;
+      sumBEl.innerHTML = `
+        <span class="lap-time-value">${formatLapTimeDisplay(statsB.lapTime)}</span>
+        <span class="lap-meta-info">${meta}</span>
+      `;
+    } else {
+      sumBEl.innerHTML = `
+        <span class="lap-time-value">--:--.---</span>
+        <span class="lap-meta-info">No laps matching filter</span>
+      `;
+    }
+  }
+
+  // Update Overall Gap Center
+  const overallDeltaEl = document.getElementById('lap-overall-delta');
+  if (overallDeltaEl) {
+    if (statsA.valid && statsB.valid && statsA.lapTime && statsB.lapTime) {
+      const diff = statsA.lapTime - statsB.lapTime;
+      const leader = diff < 0 ? (driverAObj?.name_acronym || 'A') : (driverBObj?.name_acronym || 'B');
+      overallDeltaEl.innerHTML = `
+        <span class="delta-label">${leader} FASTER</span>
+        <span class="delta-value">${formatDeltaDisplay(Math.abs(diff))}</span>
+      `;
+    } else {
+      overallDeltaEl.innerHTML = `
+        <span class="delta-label">GAP</span>
+        <span class="delta-value">--.---s</span>
+      `;
+    }
+  }
+
+  // Update Sector Cards
+  const nameAStr = driverAObj?.name_acronym || 'Driver A';
+  const nameBStr = driverBObj?.name_acronym || 'Driver B';
+
+  // Sector 1
+  document.getElementById('sec1-name-a').textContent = nameAStr;
+  document.getElementById('sec1-name-b').textContent = nameBStr;
+  document.getElementById('sec1-time-a').textContent = statsA.valid ? formatSectorDisplay(statsA.s1) : '--.---s';
+  document.getElementById('sec1-time-b').textContent = statsB.valid ? formatSectorDisplay(statsB.s1) : '--.---s';
+  updateSectorDeltaPill('sec1-delta-pill', statsA.s1, statsB.s1, nameAStr, nameBStr);
+
+  // Sector 2
+  document.getElementById('sec2-name-a').textContent = nameAStr;
+  document.getElementById('sec2-name-b').textContent = nameBStr;
+  document.getElementById('sec2-time-a').textContent = statsA.valid ? formatSectorDisplay(statsA.s2) : '--.---s';
+  document.getElementById('sec2-time-b').textContent = statsB.valid ? formatSectorDisplay(statsB.s2) : '--.---s';
+  updateSectorDeltaPill('sec2-delta-pill', statsA.s2, statsB.s2, nameAStr, nameBStr);
+
+  // Sector 3
+  document.getElementById('sec3-name-a').textContent = nameAStr;
+  document.getElementById('sec3-name-b').textContent = nameBStr;
+  document.getElementById('sec3-time-a').textContent = statsA.valid ? formatSectorDisplay(statsA.s3) : '--.---s';
+  document.getElementById('sec3-time-b').textContent = statsB.valid ? formatSectorDisplay(statsB.s3) : '--.---s';
+  updateSectorDeltaPill('sec3-delta-pill', statsA.s3, statsB.s3, nameAStr, nameBStr);
+
+  // Total Lap Card
+  document.getElementById('total-name-a').textContent = nameAStr;
+  document.getElementById('total-name-b').textContent = nameBStr;
+  document.getElementById('total-time-a').textContent = statsA.valid ? formatLapTimeDisplay(statsA.lapTime) : '--:--.---';
+  document.getElementById('total-time-b').textContent = statsB.valid ? formatLapTimeDisplay(statsB.lapTime) : '--:--.---';
+  updateSectorDeltaPill('total-delta-pill', statsA.lapTime, statsB.lapTime, nameAStr, nameBStr, true);
+
+  // Render Charts & Track Overlay
+  renderLapAnalyticsSectorChart(statsA, statsB, driverAObj, detailsA, driverBObj, detailsB);
+  renderLapAnalyticsTrackOverlay(statsA, statsB, driverAObj, detailsA, driverBObj, detailsB);
+}
+
+function updateSectorDeltaPill(elementId, valA, valB, nameA, nameB, isTotal = false) {
+  const pill = document.getElementById(elementId);
+  if (!pill) return;
+  pill.classList.remove('faster-a', 'faster-b');
+
+  if (!valA || !valB || Number.isNaN(valA) || Number.isNaN(valB)) {
+    pill.textContent = 'Delta: --';
+    return;
+  }
+
+  const diff = valA - valB;
+  if (Math.abs(diff) < 0.001) {
+    pill.textContent = 'Identical';
+    return;
+  }
+
+  if (diff < 0) {
+    pill.classList.add('faster-a');
+    pill.textContent = `${nameA} -${Math.abs(diff).toFixed(3)}s`;
+  } else {
+    pill.classList.add('faster-b');
+    pill.textContent = `${nameB} -${Math.abs(diff).toFixed(3)}s`;
+  }
+}
+
+function renderLapAnalyticsSectorChart(statsA, statsB, driverAObj, detailsA, driverBObj, detailsB) {
+  const canvas = document.getElementById('lapAnalyticsSectorChart');
+  if (!canvas) return;
+
+  if (lapAnalyticsSectorChartInstance) {
+    lapAnalyticsSectorChartInstance.destroy();
+    lapAnalyticsSectorChartInstance = null;
+  }
+
+  const labelA = driverAObj ? `${driverAObj.name_acronym} (${statsA.mode})` : 'Driver A';
+  const labelB = driverBObj ? `${driverBObj.name_acronym} (${statsB.mode})` : 'Driver B';
+
+  const colorA = detailsA ? detailsA.color : '#3671c6';
+  const colorB = detailsB ? detailsB.color : '#ff8000';
+
+  const dataA = statsA.valid ? [statsA.s1 || 0, statsA.s2 || 0, statsA.s3 || 0] : [0, 0, 0];
+  const dataB = statsB.valid ? [statsB.s1 || 0, statsB.s2 || 0, statsB.s3 || 0] : [0, 0, 0];
+
+  lapAnalyticsSectorChartInstance = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: ['Sector 1', 'Sector 2', 'Sector 3'],
+      datasets: [
+        {
+          label: labelA,
+          data: dataA,
+          backgroundColor: colorA,
+          borderRadius: 6
+        },
+        {
+          label: labelB,
+          data: dataB,
+          backgroundColor: colorB,
+          borderRadius: 6
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: { color: '#e2e8f0', font: { family: 'Inter', weight: '600' } }
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${Number(ctx.raw).toFixed(3)}s`
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(255, 255, 255, 0.06)' },
+          ticks: { color: '#94a3b8', font: { weight: '600' } }
+        },
+        y: {
+          grid: { color: 'rgba(255, 255, 255, 0.06)' },
+          ticks: {
+            color: '#94a3b8',
+            callback: val => `${val}s`
+          }
+        }
+      }
+    }
+  });
+}
+
+async function renderLapAnalyticsTrackOverlay(statsA, statsB, driverAObj, detailsA, driverBObj, detailsB) {
+  const canvas = document.getElementById('trackOverlayCanvas');
+  const loadingOverlay = document.getElementById('track-loading-overlay');
+  if (!canvas) return;
+
+  // Update Legend Labels & Colors
+  const dotA = document.getElementById('legend-dot-a');
+  const labelA = document.getElementById('legend-label-a');
+  if (dotA && labelA && driverAObj) {
+    dotA.style.backgroundColor = detailsA ? detailsA.color : '#3671c6';
+    labelA.textContent = `${driverAObj.name_acronym} (${statsA.mode})`;
+  }
+
+  const dotB = document.getElementById('legend-dot-b');
+  const labelB = document.getElementById('legend-label-b');
+  if (dotB && labelB && driverBObj) {
+    dotB.style.backgroundColor = detailsB ? detailsB.color : '#ff8000';
+    labelB.textContent = `${driverBObj.name_acronym} (${statsB.mode})`;
+  }
+
+  if (!state.selectedSession?.session_key) return;
+
+  if (loadingOverlay) loadingOverlay.classList.remove('hidden');
+
+  try {
+    // Helper to get cached or fetched location points for a driver lap
+    const getLapLocationPoints = async (driverNum, stats) => {
+      if (!driverNum || !stats || !stats.valid) return [];
+      const cacheKey = `${state.selectedSession.session_key}_${driverNum}_${stats.lapNumber || 'rep'}`;
+      if (trackLocationCache[cacheKey]) return trackLocationCache[cacheKey];
+
+      let startIso = stats.dateStart;
+      let dur = stats.lapTime || stats.repLapDuration || 90;
+
+      if (!startIso) {
+        // Fallback: pick any lap for this driver to show the track trace
+        const fallbackLap = state.laps.find(l => String(l.driver_number) === String(driverNum) && l.date_start);
+        if (fallbackLap) {
+          startIso = fallbackLap.date_start;
+          dur = fallbackLap.lap_duration || 90;
+        }
+      }
+
+      if (!startIso) return [];
+
+      const startMs = new Date(startIso).getTime();
+      const endMs = startMs + (dur * 1000);
+      // Ensure UTC ISO string without URL-encoding issues (+ converted to space)
+      const cleanStartIso = new Date(startMs).toISOString();
+      const cleanEndIso = new Date(endMs).toISOString();
+
+      const params = {
+        session_key: state.selectedSession.session_key,
+        driver_number: driverNum,
+        'date>': cleanStartIso,
+        'date<': cleanEndIso
+      };
+
+      const locs = await fetchJSONSafely('location', params);
+      if (!locs || !Array.isArray(locs) || locs.length === 0) return [];
+
+      const cleanLocs = [];
+      locs.forEach(loc => {
+        if (loc.x !== undefined && loc.y !== undefined && loc.date) {
+          const t = (new Date(loc.date).getTime() - startMs) / 1000;
+          if (t >= 0 && t <= (dur + 0.5)) {
+            cleanLocs.push({
+              x: loc.x,
+              y: loc.y,
+              elapsedTime: t
+            });
+          }
+        }
+      });
+
+      if (cleanLocs.length === 0) return [];
+      cleanLocs.sort((a, b) => a.elapsedTime - b.elapsedTime);
+
+      // Downsample to max ~300 points for crisp canvas drawing, ensuring start and finish are exactly preserved
+      const step = Math.max(1, Math.floor(cleanLocs.length / 300));
+      const sampled = [];
+      for (let i = 0; i < cleanLocs.length; i += step) {
+        sampled.push(cleanLocs[i]);
+      }
+      if (sampled.length > 0 && sampled[sampled.length - 1] !== cleanLocs[cleanLocs.length - 1]) {
+        sampled.push(cleanLocs[cleanLocs.length - 1]);
+      }
+
+      // Filter out points past the driver's own sector/lap finish to trim extra loops cleanly
+      const lapLimit = stats.lapTime || stats.repLapDuration || dur;
+      const finalSampled = sampled.filter(p => p.elapsedTime <= lapLimit);
+
+      trackLocationCache[cacheKey] = finalSampled;
+      return finalSampled;
+    };
+
+    const [pointsA, pointsB] = await Promise.all([
+      getLapLocationPoints(driverAObj?.driver_number, statsA),
+      getLapLocationPoints(driverBObj?.driver_number, statsB)
+    ]);
+
+    lapAnimation.pointsA = pointsA;
+    lapAnimation.pointsB = pointsB;
+    lapAnimation.colorA = detailsA?.color || '#3671c6';
+    lapAnimation.colorB = detailsB?.color || '#ff8000';
+    lapAnimation.acronymA = driverAObj?.name_acronym || 'A';
+    lapAnimation.acronymB = driverBObj?.name_acronym || 'B';
+    lapAnimation.statsA = statsA;
+    lapAnimation.statsB = statsB;
+    lapAnimation.canvas = canvas;
+    lapAnimation.maxTime = Math.max(
+      statsA && statsA.lapTime ? statsA.lapTime : (statsA && statsA.repLapDuration ? statsA.repLapDuration : 90),
+      statsB && statsB.lapTime ? statsB.lapTime : (statsB && statsB.repLapDuration ? statsB.repLapDuration : 90)
+    );
+
+    // Render timeline ticks below the slider bar
+    const ticksContainer = document.getElementById('track-sector-ticks');
+    if (ticksContainer && statsA.valid && lapAnimation.maxTime > 0) {
+      ticksContainer.innerHTML = '';
+
+      const s1Ratio = statsA.s1 / lapAnimation.maxTime;
+      const s2Ratio = (statsA.s1 + statsA.s2) / lapAnimation.maxTime;
+
+      // S1 tick
+      const tickS1 = document.createElement('span');
+      tickS1.style.position = 'absolute';
+      tickS1.style.left = `${s1Ratio * 100}%`;
+      tickS1.style.transform = 'translateX(-50%)';
+      tickS1.innerHTML = `<span style="opacity:0.35;">|</span><br>S1 (${statsA.s1.toFixed(1)}s)`;
+      ticksContainer.appendChild(tickS1);
+
+      // S2 tick
+      const tickS2 = document.createElement('span');
+      tickS2.style.position = 'absolute';
+      tickS2.style.left = `${s2Ratio * 100}%`;
+      tickS2.style.transform = 'translateX(-50%)';
+      tickS2.innerHTML = `<span style="opacity:0.35;">|</span><br>S2 (${(statsA.s1 + statsA.s2).toFixed(1)}s)`;
+      ticksContainer.appendChild(tickS2);
+
+      // Finish tick
+      const tickFinish = document.createElement('span');
+      tickFinish.style.position = 'absolute';
+      tickFinish.style.right = '0%';
+      tickFinish.style.transform = 'translateX(50%)';
+      tickFinish.style.textAlign = 'right';
+      tickFinish.innerHTML = `<span style="opacity:0.35;">|</span><br>Finish (${lapAnimation.maxTime.toFixed(1)}s)`;
+      ticksContainer.appendChild(tickFinish);
+    }
+
+    drawTrackOverlayCanvas(canvas, pointsA, pointsB, lapAnimation.colorA, lapAnimation.colorB, null);
+  } catch (err) {
+    console.error('Error drawing track overlay:', err);
+  } finally {
+    if (loadingOverlay) loadingOverlay.classList.add('hidden');
+  }
+}
+
+function drawTrackOverlayCanvas(canvas, pointsA, pointsB, colorA, colorB, currentTime = null) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const width = rect.width || 600;
+  const height = rect.height || 350;
+
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, width, height);
+
+  const allPoints = [...pointsA, ...pointsB];
+  if (allPoints.length < 5) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 14px Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('No telemetry coordinates available for selected lap window', width / 2, height / 2);
+    return;
+  }
+
+  // Calculate bounding box
+  let minX = Infinity, maxX = -Infinity;
+  let minY = Infinity, maxY = -Infinity;
+  allPoints.forEach(p => {
+    if (p.x < minX) minX = p.x;
+    if (p.x > maxX) maxX = p.x;
+    if (p.y < minY) minY = p.y;
+    if (p.y > maxY) maxY = p.y;
+  });
+
+  const rangeX = maxX - minX || 1;
+  const rangeY = maxY - minY || 1;
+
+  const pad = 40;
+  const availW = width - pad * 2;
+  const availH = height - pad * 2;
+
+  const scale = Math.min(availW / rangeX, availH / rangeY);
+
+  const transform = (p) => {
+    const cx = pad + (p.x - minX) * scale + (availW - rangeX * scale) / 2;
+    const cy = height - (pad + (p.y - minY) * scale + (availH - rangeY * scale) / 2);
+    const midX = width / 2;
+    const midY = height / 2;
+    return {
+      cx: midX + (cx - midX) * trackZoom + trackPanX,
+      cy: midY + (cy - midY) * trackZoom + trackPanY,
+      elapsedTime: p.elapsedTime
+    };
+  };
+
+  // Transform paths to canvas coordinates
+  const rawA = pointsA.map(transform);
+  const rawB = pointsB.map(transform);
+  const offsetAmount = trackZoom > 1.25 ? 0.25 : 2.5;
+  const transformedA = offsetPixelPoints(rawA, offsetAmount);
+  const transformedB = offsetPixelPoints(rawB, -offsetAmount);
+
+  const statsA = lapAnimation.statsA;
+  const statsB = lapAnimation.statsB;
+  const timeA = statsA && statsA.lapTime ? statsA.lapTime : (statsA && statsA.repLapDuration ? statsA.repLapDuration : 90);
+  const timeB = statsB && statsB.lapTime ? statsB.lapTime : (statsB && statsB.repLapDuration ? statsB.repLapDuration : 90);
+
+  // Helper to get duration of the selected sector/lap segment
+  const getSectorDurations = (statsA, statsB) => {
+    const sectorVal = document.getElementById('track-sector-range')?.value || 'FULL';
+    const timeA = statsA && statsA.lapTime ? statsA.lapTime : (statsA && statsA.repLapDuration ? statsA.repLapDuration : 90);
+    const timeB = statsB && statsB.lapTime ? statsB.lapTime : (statsB && statsB.repLapDuration ? statsB.repLapDuration : 90);
+
+    let durA = timeA;
+    let durB = timeB;
+
+    if (statsA && statsA.valid && statsB && statsB.valid) {
+      if (sectorVal === 'S1') {
+        durA = statsA.s1;
+        durB = statsB.s1;
+      } else if (sectorVal === 'S2') {
+        durA = statsA.s2;
+        durB = statsB.s2;
+      } else if (sectorVal === 'S3') {
+        durA = statsA.s3 || (statsA.lapTime - statsA.s1 - statsA.s2);
+        durB = statsB.s3 || (statsB.lapTime - statsB.s1 - statsB.s2);
+      }
+    }
+    return { durA, durB, maxDur: Math.max(durA, durB) };
+  };
+
+  // Helper to find exact geometric start and end indices on any track path for the selected sector
+  const getIndicesForPoints = (pts, stats) => {
+    const sectorVal = document.getElementById('track-sector-range')?.value || 'FULL';
+    const n = pts.length;
+    if (n === 0) return { startIdx: 0, endIdx: 0 };
+
+    const findClosestIndex = (targetTime) => {
+      let bestIdx = 0;
+      let minDiff = Infinity;
+      for (let i = 0; i < n; i++) {
+        const diff = Math.abs((pts[i].elapsedTime || 0) - targetTime);
+        if (diff < minDiff) {
+          minDiff = diff;
+          bestIdx = i;
+        }
+      }
+      return bestIdx;
+    };
+
+    const idxS1 = findClosestIndex(stats?.s1 || 30);
+    const idxS2 = findClosestIndex((stats?.s1 || 30) + (stats?.s2 || 30));
+
+    if (sectorVal === 'S1') {
+      return { startIdx: 0, endIdx: idxS1 };
+    } else if (sectorVal === 'S2') {
+      return { startIdx: idxS1, endIdx: idxS2 };
+    } else if (sectorVal === 'S3') {
+      return { startIdx: idxS2, endIdx: n - 1 };
+    }
+    return { startIdx: 0, endIdx: n - 1 };
+  };
+
+  const { durA, durB, maxDur } = getSectorDurations(statsA, statsB);
+  const renderTime = currentTime !== null ? currentTime : 0;
+
+  // Update Floating Timing Overlay text
+  const liveAcrA = document.getElementById('live-acronym-a');
+  const liveAcrB = document.getElementById('live-acronym-b');
+  const liveTimeA = document.getElementById('live-time-a');
+  const liveTimeB = document.getElementById('live-time-b');
+  const liveGap = document.getElementById('live-timing-gap');
+
+  if (liveAcrA && liveAcrB) {
+    liveAcrA.textContent = lapAnimation.acronymA;
+    liveAcrB.textContent = lapAnimation.acronymB;
+    liveAcrA.style.color = colorA;
+    liveAcrB.style.color = colorB;
+  }
+
+  const elapsedA = Math.min(renderTime, durA);
+  const elapsedB = Math.min(renderTime, durB);
+
+  if (liveTimeA) liveTimeA.textContent = `${elapsedA.toFixed(2)}s`;
+  if (liveTimeB) liveTimeB.textContent = `${elapsedB.toFixed(2)}s`;
+
+  if (liveGap) {
+    const diff = elapsedA - elapsedB;
+    liveGap.textContent = `Gap: ${Math.abs(diff).toFixed(3)}s`;
+    liveGap.style.color = diff < 0 ? colorA : (diff > 0 ? colorB : '#94a3b8');
+  }
+
+  // 1. Define canonical physical track circuit geometry (basePoints) trimmed cleanly at loop closure (Start/Finish dot)
+  let basePoints = rawA.length > rawB.length ? rawA : rawB;
+  const baseStats = rawA.length > rawB.length ? statsA : statsB;
+
+  const trimToLapLoop = (pts) => {
+    if (!pts || pts.length < 20) return pts;
+    const startPt = pts[0];
+    let bestIdx = pts.length - 1;
+    let minDist = Infinity;
+    const searchStart = Math.floor(pts.length * 0.75);
+    for (let i = searchStart; i < pts.length; i++) {
+      const dist = Math.hypot(pts[i].cx - startPt.cx, pts[i].cy - startPt.cy);
+      if (dist < minDist) {
+        minDist = dist;
+        bestIdx = i;
+      }
+    }
+    return pts.slice(0, bestIdx + 1);
+  };
+
+  basePoints = trimToLapLoop(basePoints);
+  const { startIdx, endIdx } = getIndicesForPoints(basePoints, baseStats);
+
+  // Generate parallel physical driving paths along canonical track geometry
+  const pathA = offsetPixelPoints(basePoints, offsetAmount);
+  const pathB = offsetPixelPoints(basePoints, -offsetAmount);
+
+  if (basePoints.length >= 2) {
+    // Faint overall track path
+    ctx.beginPath();
+    ctx.moveTo(basePoints[0].cx, basePoints[0].cy);
+    basePoints.forEach(p => ctx.lineTo(p.cx, p.cy));
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Highlighted active sector corridor
+    if (endIdx > startIdx) {
+      ctx.beginPath();
+      ctx.moveTo(basePoints[startIdx].cx, basePoints[startIdx].cy);
+      for (let i = startIdx; i <= endIdx; i++) {
+        ctx.lineTo(basePoints[i].cx, basePoints[i].cy);
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+  }
+
+  // Draw Segment Path Helper along canonical physical sector segment
+  const drawLinePath = (pts, color, dur) => {
+    if (pts.length < 2 || endIdx <= startIdx) return;
+    const prog = Math.max(0, Math.min(1, renderTime / (dur || 1)));
+    const activeEndIdx = startIdx + Math.floor(prog * (endIdx - startIdx));
+
+    // Active path
+    if (activeEndIdx >= startIdx) {
+      ctx.beginPath();
+      ctx.moveTo(pts[startIdx].cx, pts[startIdx].cy);
+      for (let i = startIdx; i <= activeEndIdx; i++) {
+        ctx.lineTo(pts[i].cx, pts[i].cy);
+      }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+
+    // Dotted future path (remaining of the selected sector)
+    if (activeEndIdx < endIdx) {
+      ctx.beginPath();
+      ctx.moveTo(pts[activeEndIdx].cx, pts[activeEndIdx].cy);
+      for (let i = activeEndIdx; i <= endIdx; i++) {
+        ctx.lineTo(pts[i].cx, pts[i].cy);
+      }
+      ctx.strokeStyle = color + '22'; // 13% opacity
+      ctx.lineWidth = 1.8;
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  };
+
+  // Draw B Racing Line
+  if (pathB.length >= 2) {
+    drawLinePath(pathB, colorB, durB);
+  }
+
+  // Draw A Racing Line
+  if (pathA.length >= 2) {
+    drawLinePath(pathA, colorA, durA);
+  }
+
+  // Helper to get car geometric position along sector segment with sub-pixel interpolation
+  const getCarPos = (pts, dur) => {
+    if (pts.length === 0 || endIdx <= startIdx) return null;
+    const prog = Math.max(0, Math.min(1, renderTime / (dur || 1)));
+    const floatIdx = startIdx + prog * (endIdx - startIdx);
+    const i1 = Math.min(pts.length - 1, Math.max(0, Math.floor(floatIdx)));
+    const i2 = Math.min(pts.length - 1, Math.max(0, Math.ceil(floatIdx)));
+    const frac = floatIdx - i1;
+    return {
+      cx: pts[i1].cx + (pts[i2].cx - pts[i1].cx) * frac,
+      cy: pts[i1].cy + (pts[i2].cy - pts[i1].cy) * frac
+    };
+  };
+
+  // 4. Draw Animated Car Markers and Acronym Labels inside selected sector
+  // Driver B
+  const ptB = getCarPos(pathB, durB);
+  if (ptB) {
+    ctx.beginPath();
+    ctx.arc(ptB.cx, ptB.cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = colorB;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px Inter, sans-serif';
+    ctx.fillText(lapAnimation.acronymB, ptB.cx + 10, ptB.cy - 5);
+  }
+
+  // Driver A
+  const ptA = getCarPos(pathA, durA);
+  if (ptA) {
+    ctx.beginPath();
+    ctx.arc(ptA.cx, ptA.cy, 7, 0, Math.PI * 2);
+    ctx.fillStyle = colorA;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px Inter, sans-serif';
+    ctx.fillText(lapAnimation.acronymA, ptA.cx - 24, ptA.cy + 13);
+  }
+
+  // 5. Draw Start/Finish indicator dot
+  if (basePoints.length > 0) {
+    const startPt = basePoints[0];
+    ctx.beginPath();
+    ctx.arc(startPt.cx, startPt.cy, 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#0a0c10';
+    ctx.stroke();
+  }
+}
+
+// Redraw overlay on window resize
+let resizeTimeout;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(() => {
+    if (activeTabId === 'panel-lap-analytics') {
+      if (lapAnimation.pointsA.length > 0) {
+        drawTrackOverlayCanvas(
+          lapAnimation.canvas,
+          lapAnimation.pointsA,
+          lapAnimation.pointsB,
+          lapAnimation.colorA,
+          lapAnimation.colorB,
+          lapAnimation.currentTime || null
+        );
+      } else {
+        updateLapAnalyticsUI();
+      }
+    }
+  }, 150);
+});
+
+function getSectorLimits() {
+  const sectorVal = document.getElementById('track-sector-range')?.value || 'FULL';
+  const statsA = lapAnimation.statsA;
+  const statsB = lapAnimation.statsB;
+  const timeA = statsA && statsA.lapTime ? statsA.lapTime : (statsA && statsA.repLapDuration ? statsA.repLapDuration : 90);
+  const timeB = statsB && statsB.lapTime ? statsB.lapTime : (statsB && statsB.repLapDuration ? statsB.repLapDuration : 90);
+
+  let durA = timeA;
+  let durB = timeB;
+
+  if (statsA && statsA.valid && statsB && statsB.valid) {
+    if (sectorVal === 'S1') {
+      durA = statsA.s1;
+      durB = statsB.s1;
+    } else if (sectorVal === 'S2') {
+      durA = statsA.s2;
+      durB = statsB.s2;
+    } else if (sectorVal === 'S3') {
+      durA = statsA.s3 || (statsA.lapTime - statsA.s1 - statsA.s2);
+      durB = statsB.s3 || (statsB.lapTime - statsB.s1 - statsB.s2);
+    }
+  }
+
+  const maxSecDur = Math.max(durA, durB);
+  return { startTime: 0, endTime: maxSecDur };
+}
+
+function toggleLapAnimation() {
+  const playBtn = document.getElementById('track-play-btn');
+  if (!playBtn || !lapAnimation.maxTime || lapAnimation.maxTime <= 0) return;
+
+  const { startTime, endTime } = getSectorLimits();
+
+  if (lapAnimation.active) {
+    // Pause
+    lapAnimation.active = false;
+    if (lapAnimation.timerId) {
+      clearInterval(lapAnimation.timerId);
+      lapAnimation.timerId = null;
+    }
+    playBtn.innerHTML = '<i class="fa-solid fa-play"></i> Play';
+  } else {
+    // Play
+    lapAnimation.active = true;
+    playBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+
+    if (lapAnimation.timerId) {
+      clearInterval(lapAnimation.timerId);
+      lapAnimation.timerId = null;
+    }
+
+    if (lapAnimation.currentTime < startTime || lapAnimation.currentTime >= endTime) {
+      lapAnimation.currentTime = startTime;
+    }
+
+    const slider = document.getElementById('track-anim-slider');
+    const timerText = document.getElementById('track-anim-time');
+
+    const speedup = 5;
+    const intervalMs = 30;
+    const dt = (intervalMs / 1000) * speedup;
+
+    lapAnimation.timerId = setInterval(() => {
+      lapAnimation.currentTime += dt;
+      if (lapAnimation.currentTime >= endTime) {
+        lapAnimation.currentTime = endTime;
+        lapAnimation.active = false;
+        clearInterval(lapAnimation.timerId);
+        lapAnimation.timerId = null;
+        playBtn.innerHTML = '<i class="fa-solid fa-play"></i> Play';
+      }
+
+      if (slider) {
+        const range = (endTime - startTime) || 1;
+        slider.value = ((lapAnimation.currentTime - startTime) / range) * 1000;
+      }
+      if (timerText) {
+        timerText.textContent = `${lapAnimation.currentTime.toFixed(2)}s / ${endTime.toFixed(2)}s`;
+      }
+
+      if (lapAnimation.canvas && lapAnimation.pointsA && lapAnimation.pointsB) {
+        drawTrackOverlayCanvas(
+          lapAnimation.canvas,
+          lapAnimation.pointsA,
+          lapAnimation.pointsB,
+          lapAnimation.colorA,
+          lapAnimation.colorB,
+          lapAnimation.currentTime
+        );
+      }
+    }, intervalMs);
+  }
+}
+
+function scrubLapAnimation(sliderVal) {
+  if (lapAnimation.active) {
+    toggleLapAnimation();
+  }
+
+  const { startTime, endTime } = getSectorLimits();
+  const range = (endTime - startTime) || 1;
+  lapAnimation.currentTime = startTime + (sliderVal / 1000) * range;
+
+  const timerText = document.getElementById('track-anim-time');
+  if (timerText) {
+    timerText.textContent = `${lapAnimation.currentTime.toFixed(2)}s / ${endTime.toFixed(2)}s`;
+  }
+
+  if (lapAnimation.canvas && lapAnimation.pointsA && lapAnimation.pointsB) {
+    drawTrackOverlayCanvas(
+      lapAnimation.canvas,
+      lapAnimation.pointsA,
+      lapAnimation.pointsB,
+      lapAnimation.colorA,
+      lapAnimation.colorB,
+      lapAnimation.currentTime
+    );
+  }
+}
+
+function stopLapAnimation() {
+  lapAnimation.active = false;
+  if (lapAnimation.timerId) {
+    clearInterval(lapAnimation.timerId);
+    lapAnimation.timerId = null;
+  }
+  const { startTime, endTime } = getSectorLimits();
+  lapAnimation.currentTime = startTime;
+
+  const playBtn = document.getElementById('track-play-btn');
+  if (playBtn) {
+    playBtn.innerHTML = '<i class="fa-solid fa-play"></i> Play';
+  }
+
+  const slider = document.getElementById('track-anim-slider');
+  if (slider) {
+    slider.value = 0;
+  }
+
+  const timerText = document.getElementById('track-anim-time');
+  if (timerText) {
+    timerText.textContent = `${lapAnimation.currentTime.toFixed(2)}s / ${endTime.toFixed(2)}s`;
+  }
+}
+
+function offsetPixelPoints(pts, offsetVal) {
+  if (pts.length < 2) return pts;
+  const result = [];
+  for (let i = 0; i < pts.length; i++) {
+    let dx, dy;
+    if (i === 0) {
+      dx = pts[1].cx - pts[0].cx;
+      dy = pts[1].cy - pts[0].cy;
+    } else if (i === pts.length - 1) {
+      dx = pts[i].cx - pts[i - 1].cx;
+      dy = pts[i].cy - pts[i - 1].cy;
+    } else {
+      dx = pts[i + 1].cx - pts[i - 1].cx;
+      dy = pts[i + 1].cy - pts[i - 1].cy;
+    }
+    const len = Math.sqrt(dx * dx + dy * dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    result.push({
+      cx: pts[i].cx - uy * offsetVal,
+      cy: pts[i].cy + ux * offsetVal,
+      elapsedTime: pts[i].elapsedTime
+    });
+  }
+  return result;
+}
+  </script>
+</body>
+</html>
